@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
 import { PriceBreakdownView } from "@/components/price";
+import { getNow } from "@/lib/clock";
+import { previewCancellation } from "@/server/booking/cancellation";
 import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { redirect } from "next/navigation";
@@ -21,8 +24,9 @@ export const metadata: Metadata = { title: "Reservation confirmed" };
  * creates anything. Row-level security returns the row only to the customer
  * who made it (or the partner/admin); anyone else gets "not found".
  */
-export default async function ConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ConfirmationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancel?: string }> }) {
   const { id } = await params;
+  const { cancel } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await expirePendingRequests();
   const user = await getSessionUser();
@@ -38,12 +42,21 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
   const refunded = payments?.find((p) => p.state === "refunded");
   const state = booking.state;
   const title =
-    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : "Your reservation is confirmed";
+    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : state === "cancelled" ? "This reservation was cancelled" : "Your reservation is confirmed";
   const tz = (booking.vehicle_snapshot as unknown as VehicleSnapshot).timeZone;
+  const preview = previewCancellation(booking, "customer", getNow(), paid?.amount_cents ?? 0);
 
   return (
     <PageShell title={title}>
       <div className="space-y-4">
+        <CancelResult result={cancel} />
+        {state === "cancelled" && (
+          <Notice tone="warning" title={`Reservation ${booking.reference}`}>
+            <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
+            Cancelled{booking.cancellation_reason ? `: ${booking.cancellation_reason}` : "."} Refunded {formatCents(booking.refund_cents ?? 0)} (simulated)
+            {booking.cancellation_fee_cents ? `; one day's rate of ${formatCents(booking.cancellation_fee_cents)} was kept` : ""}.
+          </Notice>
+        )}
         {state === "pending_partner" && (
           <Notice tone="info" title={`Request ${booking.reference}`}>
             <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
@@ -57,7 +70,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
             {refunded ? ` and the simulated payment of ${formatCents(refunded.amount_cents)} was refunded.` : "."}
           </Notice>
         )}
-        {!["pending_partner", "declined", "expired"].includes(state) && (
+        {!["pending_partner", "declined", "expired", "cancelled"].includes(state) && (
         <Notice tone="success" title={`Reservation ${booking.reference}`}>
           <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
           This exact vehicle is reserved for you. Keep this reference for pickup.
@@ -79,6 +92,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
             </p>
           </aside>
         </div>
+        <CancelReservation bookingId={booking.id} back={`/bookings/${booking.id}/confirmation`} preview={preview} timeZone={tz} />
         <div className="flex flex-wrap gap-2">
           {guest ? (
             <Link href="/signup" className={btnPrimary}>Create an account to track trips</Link>

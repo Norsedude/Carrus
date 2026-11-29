@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { createExternalDemoOrder, confirmExternalDemoOrder } from "@/server/booking/external-demo";
 import { guestUserId } from "@/server/booking/guest";
 import { validateCard, type CardFieldErrors } from "@/server/payments/simulated";
+import { ensureLocation } from "@/server/search/geocode";
 import { validateSearch } from "@/server/search/validator";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -26,6 +27,7 @@ export async function startExternalDemoAction(form: FormData) {
   const user = await getSessionUser();
   // Guests skip sign-in: the guest checkout page asks only for an email.
   if (!user) redirect(`/external/checkout/new?${new URLSearchParams({ providerKey, listingId, location, pickup, return: ret, radius })}`);
+  await ensureLocation(location);
   const validated = validateSearch({ location, pickup, return: ret, radius }, getNow());
   if (!validated.ok) redirect(searchUrl);
   const criteria = validated.criteria;
@@ -109,6 +111,7 @@ async function guestExternalDemo(form: FormData): Promise<ExternalDemoState> {
   if (form.get("terms") !== "on") fieldErrors.terms = "Acknowledge that this is a demo checkout";
   if (Object.keys(fieldErrors).length) return { values, fieldErrors, message: "Fix the highlighted fields. No payment was made." };
 
+  await ensureLocation(value(form, "location"));
   const validated = validateSearch(
     { location: value(form, "location"), pickup: value(form, "pickup"), return: value(form, "return"), radius: value(form, "radius") },
     getNow(),

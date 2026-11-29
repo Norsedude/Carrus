@@ -69,7 +69,7 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
     errors.location = "Enter a pickup location";
   } else if (!location) {
     errors.location =
-      "We don't recognize that location yet. Try a Bay Area city or airport, such as San Jose, CA or SJC.";
+      "We couldn't find that place. Try a US city or airport, such as San Jose, CA, Austin, TX or LAX.";
   }
 
   const pickupLocal = one(raw.pickup);

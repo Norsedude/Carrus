@@ -6,6 +6,10 @@ import { InspectionRecord } from "@/components/inspection-record";
 import { PriceBreakdownView } from "@/components/price";
 import { TripSummary } from "@/components/trip-summary";
 import { respondToRequestAction } from "@/app/actions/requests";
+import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
+import { getNow } from "@/lib/clock";
+import { formatCents } from "@/lib/money";
+import { previewCancellation } from "@/server/booking/cancellation";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls, inputCls, linkCls } from "@/components/ui";
 import { requireVerifiedPartner } from "@/lib/auth/partner";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -24,9 +28,9 @@ const RESULTS: Record<string, { tone: "success" | "warning" | "error"; text: str
 
 export const metadata: Metadata = { title: "Reservation" };
 
-export default async function PartnerReservationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string }> }) {
+export default async function PartnerReservationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; cancel?: string }> }) {
   const { id } = await params;
-  const { result } = await searchParams;
+  const { result, cancel } = await searchParams;
   await expirePendingRequests();
   const { partner, db } = await requireVerifiedPartner(`/partner/reservations/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -52,6 +56,13 @@ export default async function PartnerReservationPage({ params, searchParams }: {
               {b.contact_phone ? ` · ${b.contact_phone}` : ""}
             </p>
           </div>
+          <CancelResult result={cancel} />
+          {b.state === "cancelled" && (
+            <Notice tone="warning" title="Cancelled">
+              By the {b.cancelled_by}{b.cancellation_reason ? `: ${b.cancellation_reason}` : "."} Customer refund {formatCents(b.refund_cents ?? 0)}
+              {b.cancellation_fee_cents ? `, late-cancellation fee kept ${formatCents(b.cancellation_fee_cents)}` : ""}.
+            </Notice>
+          )}
           {result && RESULTS[result] && <Notice tone={RESULTS[result].tone}><span data-testid="respond-result">{RESULTS[result].text}</span></Notice>}
           {b.state === "pending_partner" && (
             <section className={`${cardCls} space-y-4 p-5`} aria-labelledby="respond-heading">
@@ -93,6 +104,9 @@ export default async function PartnerReservationPage({ params, searchParams }: {
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={vehicle.timeZone} />
           ))}
+          {b.state !== "pending_partner" && (
+            <CancelReservation as="partner" bookingId={b.id} back={`/partner/reservations/${b.id}`} preview={previewCancellation(b, "partner", getNow())} timeZone={vehicle.timeZone} />
+          )}
         </div>
         <aside className={`${cardCls} h-fit p-5`}>
           <PriceBreakdownView price={b.price_snapshot as unknown as PriceBreakdown} heading="Price charged to the customer" />

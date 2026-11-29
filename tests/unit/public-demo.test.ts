@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshExternalListing } from "@/server/booking/external-demo";
 import { distanceMiles } from "@/server/search/location";
-import { PUBLIC_DEMO_CATALOG, commonsCredit, publicDemoAdapter } from "@/server/search/providers/public-demo";
+import { PUBLIC_DEMO_CATALOG, areaDailyCents, commonsCredit, offeredInArea, publicDemoAdapter } from "@/server/search/providers/public-demo";
 
 const query = {
   pickupAt: new Date("2026-12-10T18:00:00Z"),
@@ -44,7 +44,9 @@ describe("open-data public demo listings", () => {
   it("builds labeled demo offers near the searched location with credited photos and consistent prices", async () => {
     const fetchMock = stubFetch();
     const listings = await publicDemoAdapter.search(query);
-    expect(listings).toHaveLength(PUBLIC_DEMO_CATALOG.length);
+    // Each area offers most, not all, of the catalog (different places show different fleets).
+    expect(listings.length).toBeGreaterThanOrEqual(6);
+    expect(listings.length).toBeLessThanOrEqual(PUBLIC_DEMO_CATALOG.length);
     for (const l of listings) {
       expect(l).toMatchObject({ isMockSource: true, bookingCapability: "redirect", providerKey: "public-demo", price: { complete: true } });
       expect(l.price.lines.reduce((sum, line) => sum + line.cents, 0)).toBe(l.price.totalCents);
@@ -73,5 +75,16 @@ describe("open-data public demo listings", () => {
     expect(commonsCredit(commonsPage("File:A.jpg", "Fair use"))).toBeNull();
     expect(commonsCredit(commonsPage("File:A.jpg", "CC BY 4.0", { thumburl: "https://evil.example/a.jpg" }))).toBeNull();
     expect(commonsCredit({ title: "File:A.jpg", missing: true })).toBeNull();
+  });
+
+  it("prices and fleets differ by area but are stable for the same area", () => {
+    const car = PUBLIC_DEMO_CATALOG[0];
+    const sf = { lat: 37.7749, lng: -122.4194 };
+    const nyc = { lat: 40.7128, lng: -74.006 };
+    const tx = { lat: 30.2672, lng: -97.7431 };
+    expect(areaDailyCents(car, sf)).toBe(areaDailyCents(car, { lat: 37.7751, lng: -122.4189 }));
+    expect(areaDailyCents(car, nyc)).toBeGreaterThan(areaDailyCents(car, tx));
+    const fleet = (p: { lat: number; lng: number }) => PUBLIC_DEMO_CATALOG.filter((c) => offeredInArea(c, p)).map((c) => c.id).join();
+    expect(new Set([fleet(sf), fleet(nyc), fleet(tx), fleet({ lat: 47.6, lng: -122.3 })]).size).toBeGreaterThan(1);
   });
 });

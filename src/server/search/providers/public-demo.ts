@@ -1,4 +1,5 @@
 import type { ProviderAdapter, ProviderQuery } from "@/server/search/gateway";
+import { nearestMetro } from "@/lib/regional-rates";
 import { offsetByMiles } from "@/server/search/location";
 import type { PhotoCredit, VehicleListing } from "@/server/search/types";
 
@@ -153,6 +154,25 @@ export async function catalogPhoto(car: (typeof PUBLIC_DEMO_CATALOG)[number]): P
 }
 
 // ----------------------------------------------------------------- listings
+/** Area key from coordinates rounded to ~7 miles, so nearby searches and checkout rechecks agree. */
+function areaKey(p: { lat: number; lng: number }): string {
+  return `${p.lat.toFixed(1)},${p.lng.toFixed(1)}`;
+}
+
+/**
+ * Daily rate for this area: the nearest metro's price index (busier, pricier
+ * metros cost more) plus a stable +/-8% variation per area and car.
+ */
+export function areaDailyCents(car: { id: string; dailyCents: number }, point: { lat: number; lng: number }): number {
+  const jitter = 0.92 + (hash(`${car.id}|${areaKey(point)}`) % 1601) / 10000; // 0.92 .. 1.08
+  return Math.max(1000, Math.round((car.dailyCents * nearestMetro(point).priceIndex * jitter) / 100) * 100);
+}
+
+/** About 3 in 4 cars are offered in any one area, so different places show different fleets. */
+export function offeredInArea(car: { id: string }, point: { lat: number; lng: number }): boolean {
+  return hash(`${areaKey(point)}#${car.id}`) % 4 !== 0;
+}
+
 function hash(text: string): number {
   let h = 2166136261;
   for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -165,7 +185,8 @@ export function buildPublicDemoListing(
   photo: PhotoCredit | null,
 ): VehicleListing {
   const days = Math.max(1, Math.ceil((query.returnAt.getTime() - query.pickupAt.getTime()) / 86_400_000));
-  const baseCents = car.dailyCents * days;
+  const dailyCents = areaDailyCents(car, query.coordinates);
+  const baseCents = dailyCents * days;
   const feesCents = Math.round(baseCents * 0.12);
   const totalCents = baseCents + feesCents;
   const h = hash(car.id);
@@ -193,7 +214,7 @@ export function buildPublicDemoListing(
     photoUrl: photo?.url ?? null,
     photoUrls: photo ? [photo.url] : [],
     photoCredit: photo ?? undefined,
-    dailyRateCents: car.dailyCents,
+    dailyRateCents: dailyCents,
     pricingPolicyId: null,
     partner: null,
     bookingMode: "instant",
@@ -204,7 +225,7 @@ export function buildPublicDemoListing(
     price: {
       currency: "USD",
       billableDays: days,
-      dailyRateCents: car.dailyCents,
+      dailyRateCents: dailyCents,
       baseCents,
       mandatoryFeesCents: feesCents,
       protectionCents: 0,
@@ -249,6 +270,7 @@ export const publicDemoAdapter: ProviderAdapter = {
       // If NHTSA is unreachable, keep the curated (real) catalog.
       const known = modelsByMake.get(car.make);
       if (known && known.size > 0 && !known.has(car.model.toLowerCase())) return [];
+      if (!offeredInArea(car, query.coordinates)) return [];
       return [buildPublicDemoListing(car, query, photos.get(car.photo) ?? null)];
     });
   },

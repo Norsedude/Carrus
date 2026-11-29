@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
 import { InspectionRecord } from "@/components/inspection-record";
 import { PriceBreakdownView } from "@/components/price";
+import { TripPlanner } from "@/components/trip-planner";
 import { TripSummary } from "@/components/trip-summary";
-import { Notice, PageShell, StateBadge, btnPrimary, cardCls, linkCls } from "@/components/ui";
+import { Notice, PageShell, StateBadge, btnPrimary, cardCls } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
+import { getNow } from "@/lib/clock";
+import { formatCents } from "@/lib/money";
+import { RATES_AS_OF, nearestMetro } from "@/lib/regional-rates";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
+import { previewCancellation } from "@/server/booking/cancellation";
+import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { getInspections } from "@/server/inspections/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
@@ -19,24 +27,39 @@ export default async function TripPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ checked?: string }>;
+  searchParams: Promise<{ checked?: string; cancel?: string }>;
 }) {
   const { id } = await params;
-  const { checked } = await searchParams;
+  const { checked, cancel } = await searchParams;
   const user = await requireUser(`/trips/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  await expirePendingRequests();
   const db = await createClient();
   const { data: b } = await db.from("bookings").select("*").eq("id", id).eq("customer_id", user.id).maybeSingle();
   if (!b) notFound();
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
-  const inspections = await getInspections(db, createAdminClient(), b.id);
+  const price = b.price_snapshot as unknown as PriceBreakdown;
+  const admin = createAdminClient();
+  const [inspections, { data: car }] = await Promise.all([
+    getInspections(db, admin, b.id),
+    admin.from("vehicles").select("latitude, longitude").eq("id", b.vehicle_id).maybeSingle(),
+  ]);
   const pickup = inspections.find((i) => i.stage === "pickup");
+  const preview = previewCancellation(b, "customer", getNow());
+  const start = car ? { label: v.locationLabel, lat: car.latitude, lng: car.longitude } : null;
+  const metro = start ? nearestMetro(start) : null;
+  const upcoming = !["cancelled", "declined", "expired", "completed", "payment_failed"].includes(b.state);
 
   return (
-    <PageShell title={`Reservation ${b.reference}`}>
-      <p className="mb-4 text-sm"><Link href="/trips" className={linkCls}>Back to my trips</Link></p>
+    <PageShell title={`${v.year} ${v.make} ${v.model}`} eyebrow={`Reservation ${b.reference}`}>
+      <p className="-mt-4 mb-6 text-sm">
+        <Link href="/trips" className="group inline-flex items-center gap-2 font-medium text-gray-700 hover:text-gray-900">
+          <ArrowLeft className="size-4 transition-transform duration-500 group-hover:-translate-x-1" aria-hidden /> My trips
+        </Link>
+      </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-5">
+          <CancelResult result={cancel} />
           {checked === "1" && pickup && <Notice tone="success">Condition check saved.</Notice>}
           {b.state === "ready_for_pickup" && (
             <Notice tone="success" title="Your vehicle is ready for pickup">
@@ -50,29 +73,53 @@ export default async function TripPage({
               </p>
             </Notice>
           )}
+          {b.state === "cancelled" && (
+            <Notice tone="warning" title="This reservation was cancelled">
+              Cancelled by the {b.cancelled_by === "customer" ? "you" : b.cancelled_by === "partner" ? "host" : "Carrus team"}
+              {b.cancelled_at ? ` on ${formatDateTime(b.cancelled_at, v.timeZone)}` : ""}
+              {b.cancellation_reason ? `: ${b.cancellation_reason}` : "."} Refund: {formatCents(b.refund_cents ?? 0)}
+              {b.cancellation_fee_cents ? ` (one day's rate of ${formatCents(b.cancellation_fee_cents)} kept)` : ""}.
+            </Notice>
+          )}
+
           <div className={`${cardCls} space-y-4 p-5`}>
             <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={b.state} /></p>
             <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
             <p className="text-sm text-gray-700">Driver: {b.contact_name} · {b.contact_phone}</p>
           </div>
+
+          {start && metro && upcoming && (
+            <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="planner-heading">
+              <h2 id="planner-heading" className="text-2xl">Plan your trip</h2>
+              <p className="mb-5 mt-1 text-sm text-gray-600">Add places you want to drive to and see the miles, time and {/tesla|electric/i.test(`${v.make} ${v.transmission}`) ? "charging" : "gas"} cost.</p>
+              <TripPlanner
+                storageKey={b.id}
+                start={start}
+                vehicle={{ make: v.make, model: v.model, vehicleType: v.vehicleType, transmission: v.transmission }}
+                days={price.billableDays}
+                rentalTotalCents={b.total_cents}
+                rates={{ metro: metro.name, gas: metro.gas, homeKwh: metro.homeKwh, fastKwh: metro.fastKwh, asOf: RATES_AS_OF }}
+              />
+            </section>
+          )}
+
           <section className={`${cardCls} p-5`} aria-labelledby="timeline-heading">
-            <h2 id="timeline-heading" className="text-base font-semibold text-gray-900">Timeline</h2>
-            <ol className="mt-2 list-inside list-decimal space-y-1 text-sm text-gray-700">
+            <h2 id="timeline-heading" className="text-xl">Timeline</h2>
+            <ol className="mt-3 space-y-2 border-l-2 border-gray-200 pl-4 text-sm text-gray-700">
               <li>Reservation created on {formatDateTime(b.created_at, v.timeZone)}</li>
+              {b.partner_approved_at && <li>Host approved the request on {formatDateTime(b.partner_approved_at, v.timeZone)}</li>}
               {b.ready_at && <li>Vehicle marked ready for pickup on {formatDateTime(b.ready_at, v.timeZone)}</li>}
               {pickup && <li>Pickup condition check saved on {formatDateTime(pickup.acknowledgedAt, v.timeZone)}</li>}
+              {b.cancelled_at && <li>Cancelled on {formatDateTime(b.cancelled_at, v.timeZone)}</li>}
             </ol>
           </section>
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={v.timeZone} />
           ))}
-          <Notice title="Not built yet">
-            Cancelling a reservation, the return inspection, and disputing a charge are planned for the next milestone.
-            They are not available on this page yet.
-          </Notice>
+          <CancelReservation bookingId={b.id} back={`/trips/${b.id}`} preview={preview} timeZone={v.timeZone} />
         </div>
-        <aside className={`${cardCls} h-fit p-5`}>
-          <PriceBreakdownView price={b.price_snapshot as unknown as PriceBreakdown} heading="Price you agreed to" />
+        <aside className={`${cardCls} h-fit p-5 lg:sticky lg:top-24`}>
+          <PriceBreakdownView price={price} heading="Price you agreed to" />
         </aside>
       </div>
     </PageShell>

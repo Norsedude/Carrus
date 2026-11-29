@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, Bell, CarFront } from "lucide-react";
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/brand";
 import { CompareNavLink } from "@/components/compare";
 import { NavLink } from "@/components/nav-link";
@@ -37,7 +38,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
   }
   return (
     <header className="sticky top-0 z-40 border-b hairline bg-surface/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-3 px-4 py-3 sm:px-6 lg:h-[4.75rem] lg:py-0">
+      <div className="mx-auto flex max-w-[2400px] flex-wrap items-center gap-x-10 gap-y-3 px-4 py-3 sm:px-6 lg:h-[4.75rem] lg:px-8 lg:py-0">
         <Link href="/" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Carrus home">
           <Logo className="logo-invert h-7 w-auto" />
         </Link>
@@ -85,9 +86,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
           </Link>
           {user ? (
             <Link href="/account" className="group flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Account">
-              <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-brand font-display text-base font-semibold text-brand-contrast transition-transform duration-500 group-hover:scale-105">
-                {(firstName[0] ?? "A").toUpperCase()}
-              </span>
+              <Avatar url={user.avatarUrl} name={firstName || "A"} className="size-10 text-base transition-transform duration-500 group-hover:scale-105" />
               <span aria-hidden className="hidden text-[0.9rem] text-gray-900 md:inline">{firstName}</span>
             </Link>
           ) : (

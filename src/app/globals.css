@@ -321,7 +321,7 @@ input[type="range"] {
 }
 
 /* Density preference. */
-[data-density="compact"] [data-testid="vehicle-card"] {
+[data-density="compact"] [data-testid="vehicle-card"] > div {
   gap: 0.75rem;
   padding: 0.75rem;
 }
@@ -354,4 +354,12 @@ input[type="range"] {
    display face stays calm and readable everywhere. */
 :is(h1, h2):is(.font-bold, .font-extrabold, .font-black) {
   font-weight: 600;
+}
+
+/* Map tiles follow the dark theme. */
+[data-theme="dark"] .trip-map .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+.trip-map .leaflet-control-attribution {
+  font-size: 11px;
 }

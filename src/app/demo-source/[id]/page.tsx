@@ -52,7 +52,7 @@ async function PublicDemoListing({ car }: { car: (typeof PUBLIC_DEMO_CATALOG)[nu
           <PhotoCredit credit={photo ?? undefined} className="break-words" />
           <h2 className="text-2xl font-bold">{name} or similar</h2>
           <p>{car.type} · {car.seats} seats · {car.transmission}</p>
-          <p>{formatCents(car.dailyCents)}/day demo rate plus 12% demo taxes and fees.</p>
+          <p>Base demo rate {formatCents(car.dailyCents)}/day, adjusted by area (busier cities cost more), plus 12% demo taxes and fees.</p>
           <p>Listing ID: {car.id}</p>
         </section>
         <section className={`${cardCls} space-y-2 p-5 text-sm`}>

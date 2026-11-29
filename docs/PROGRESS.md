@@ -3,7 +3,24 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
-## Status as of 2026-11-27
+## Status as of 2026-11-28
+
+### Milestone C, part 1 (2026-11-28, branch `feat/milestone-c`)
+
+Migration `20261128000001_cancellation_and_avatars.sql`.
+
+- **Cancellation and refunds (D-034):** customers (signed in or guest) cancel from the trip or confirmation page; partners cancel from the reservation page with a required reason. A preview shows the refund before confirming. Free 24 h or more before pickup; inside 24 h one day's rate is kept; pending requests are withdrawn free; host or admin cancellations refund in full. `cancel_booking` frees the car, writes a refund payment row, an audit event and notifications in one transaction.
+- **Trips page:** card grid with photos, countdown and status, a map of upcoming pickups (Leaflet + OpenStreetMap tiles), and separate past/cancelled and demo sections.
+- **Trip planner and cost calculator:** on each upcoming trip and on vehicle pages. Add stops (place search), see the route on a map, miles, drive time, gas or EV charging cost (home or fast charging) and the trip total. Prices come from a built-in table of approximate mid-2026 averages for 24 US metros (D-036), editable by the user, and are labeled as estimates. Stops are saved in the browser.
+- **Search anywhere in the US:** about 30 built-in places plus the free Open-Meteo geocoder for any other US city (D-035). Native Carrus cars are only at SJC; with `PUBLIC_DEMO_LISTINGS=true`, each area shows its own subset of demo cars with prices scaled by a regional price index.
+- **Demo accounts (`/demo`, D-037):** one-click sign-in as a demo partner (verified, three listed cars) or demo customer. Password is derived from the server secret and shown on the page. On by default outside production; set `DEMO_ACCOUNTS=true` in Vercel to enable it live.
+- **Profile photos (D-039):** every user can upload a JPG/PNG/WebP photo (2 MB, checked by content, downscaled in the browser) to the public `avatars` bucket; shown in the header and on Account.
+- **Wider search page:** up to 2400 px wide, cards in an auto-filling grid (1 to 3 columns) whose layout adapts to each card's width.
+- **Join the Fleet landing page:** new hero with random listing photos, benefits, illustrated onboarding steps, a "Cars on Carrus" gallery and **sample** reviews that are clearly labeled as demo content (D-038).
+
+Last full check run (2026-11-28): lint clean, typecheck clean, 100 unit tests, 51 integration tests, 25 browser tests (local Supabase), production build, responsive audit at 6 screen sizes (320 to 2560 px). All passed.
+
+## Earlier status (2026-11-27)
 
 ### Milestone B complete (2026-11-27)
 
@@ -73,15 +90,14 @@ Last full check run (2026-11-14, after the restyle): lint clean, typecheck clean
 ### Simulated or mock (clearly labeled in the UI)
 
 - **Payments:** simulated adapter only. Accepts three demo test cards, stores no card data, moves no money.
-- **Location search:** built-in list of ten Bay Area places, not a live geocoder.
+- **Fuel and charging prices:** approximate regional averages (mid-2026), not live prices.
 - **External rental sources:** none integrated. A fictional "Demo rental source" adapter exists behind `PROVIDER_MODE=native+demo` (off by default) and supports only simulated checkout.
-- **Vehicle images:** generic illustrations tinted by color. Photo upload is not built.
 - **Booked revenue** on the partner dashboard is a sum of simulated payments; no payout ledger.
 - **Emails:** only Supabase Auth emails, caught locally by Mailpit. No booking notifications.
 
 ### Not built yet
 
-- Milestone C: cancellation, return inspection and fee assessment (F7), disputes (F8), refunds, payout ledger, admin reports, Sanjay reservations #1004–#1011. (Pickup inspection, F6, is built above.)
+- Milestone C remainder: return inspection and fee assessment (F7), disputes (F8), payout ledger, admin reports, Sanjay reservations #1004–#1011. (Pickup inspection F6, cancellation and refunds are built.)
 - Milestone D remainder: Stripe sandbox, admin MFA, transactional email provider (the notifications outbox is ready for it). Hosting is live.
 - CI runs lint, typecheck, unit tests and build (`ci.yml`) and the database integration tests (`integration.yml`) on pull requests and pushes to `main`. Browser tests still run locally only.
 - Mockup alignment: the Figma mockup (see below) was received after the UI was built. Current styling is the provisional default and does **not** match it yet.
@@ -95,9 +111,9 @@ The mockup conflicts with the handoff in several places; see OPEN_QUESTIONS Q-12
 
 ## Next steps (proposed order)
 
-1. Merge PR #2 (pickup inspection, F6) and build the rest of Milestone C on it: cancellation and refunds first, then return inspection, fees, disputes, payouts.
+1. Finish Milestone C: return inspection and fees (F7), disputes (F8), payouts.
 2. Milestone D remainder: email provider for the notifications outbox, Stripe sandbox, admin MFA.
-3. Answer the remaining open questions (Q-01, Q-02, Q-04, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
+3. Answer the remaining open questions (Q-01, Q-02, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
 
 ## Environment notes
 

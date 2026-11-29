@@ -9,6 +9,7 @@ import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { freshExternalListing } from "@/server/booking/external-demo";
+import { ensureLocation } from "@/server/search/geocode";
 import { validateSearch, type RawParams } from "@/server/search/validator";
 
 export const metadata: Metadata = { title: "Demo checkout" };
@@ -27,6 +28,7 @@ export default async function GuestExternalCheckoutPage({ searchParams }: { sear
     radius: one(raw.radius) || "25",
   };
   const searchUrl = `/search?${new URLSearchParams({ location: offer.location, pickup: offer.pickup, return: offer.return, radius: offer.radius })}`;
+  await ensureLocation(offer.location);
   const validated = validateSearch({ location: offer.location, pickup: offer.pickup, return: offer.return, radius: offer.radius }, getNow());
   if (!validated.ok || !offer.providerKey || !offer.listingId) redirect(searchUrl);
   const { criteria } = validated;
