@@ -11,6 +11,7 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPreferences } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/server";
+import { guestUnreadCount } from "@/server/inbox";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,9 +33,15 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
   const isPartner = user?.roles.includes("partner");
   const firstName = (user?.displayName || user?.email || "").replace(/\s*\(.*\)$/, "").split(/[\s@]/)[0];
   let unread = 0;
+  let showInbox = Boolean(user);
   if (user) {
     const { count } = await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
     unread = count ?? 0;
+  } else {
+    // Guests get an inbox for the bookings made in this browser.
+    const guest = await guestUnreadCount().catch(() => null);
+    showInbox = guest !== null;
+    unread = guest ?? 0;
   }
   return (
     <header className="sticky top-0 z-40 border-b hairline bg-surface/85 backdrop-blur-md">
@@ -63,7 +70,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
         </nav>
         <div className="ml-auto flex items-center gap-2.5">
           <ThemeToggle initial={theme} />
-          {user && (
+          {showInbox && (
             <Link
               href="/inbox"
               className="relative inline-flex size-10 items-center justify-center rounded-full border border-gray-300 text-gray-900 hover:border-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2"

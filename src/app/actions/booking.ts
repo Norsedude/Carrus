@@ -10,7 +10,8 @@ import { getNow } from "@/lib/clock";
 import { createAdminClient } from "@/lib/supabase/server";
 import { guestUserId } from "@/server/booking/guest";
 import { createQuote, submitCheckout } from "@/server/booking/service";
-import { validateCard, type CardFieldErrors } from "@/server/payments/simulated";
+import { SAVED_DEMO_CARD, validateCard, type CardFieldErrors } from "@/server/payments/simulated";
+import { notifyPickupPrep } from "@/server/booking/pickup-prep";
 import { validateDates } from "@/server/search/validator";
 import { getVehicleRow } from "@/server/vehicles/repository";
 
@@ -52,7 +53,7 @@ export type CheckoutState = {
   message?: string;
   tone?: "error" | "warning";
   fieldErrors: CardFieldErrors & Partial<Record<"contactName" | "contactPhone" | "terms" | "guestEmail", string>>;
-  values: { contactName: string; contactPhone: string; cardExpiry: string; cardZip: string; guestEmail?: string };
+  values: { contactName: string; contactPhone: string; cardExpiry: string; cardZip: string; guestEmail?: string; payWith?: "saved" | "other" };
   blocked?: boolean;
 };
 
@@ -80,8 +81,13 @@ export async function checkoutAction(prev: CheckoutState, form: FormData): Promi
     cardExpiry: text(form, "cardExpiry"),
     cardZip: text(form, "cardZip"),
     guestEmail: text(form, "guestEmail"),
+    payWith: (text(form, "payWith") === "other" ? "other" : "saved") as "saved" | "other",
   };
-  const card = { number: text(form, "cardNumber"), expiry: values.cardExpiry, cvc: text(form, "cardCvc"), zip: values.cardZip };
+  // Default: the demo card on file (every account and guest has it).
+  const card =
+    values.payWith === "saved"
+      ? { number: SAVED_DEMO_CARD.number, expiry: SAVED_DEMO_CARD.expiry, cvc: SAVED_DEMO_CARD.cvc, zip: SAVED_DEMO_CARD.zip }
+      : { number: text(form, "cardNumber"), expiry: values.cardExpiry, cvc: text(form, "cardCvc"), zip: values.cardZip };
   // Validation failures never reach the booking tables, so the key is reused.
   const idempotencyKey = text(form, "idempotencyKey") || prev.idempotencyKey;
 
@@ -123,6 +129,7 @@ export async function checkoutAction(prev: CheckoutState, form: FormData): Promi
 
   if (outcome.status === "confirmed") {
     if (!user) await grantGuestAccess("booking", outcome.bookingId);
+    await notifyPickupPrep(admin, outcome.bookingId).catch(() => undefined);
     redirect(`/bookings/${outcome.bookingId}/confirmation`);
   }
 

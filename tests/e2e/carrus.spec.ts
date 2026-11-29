@@ -29,6 +29,8 @@ const bookingCount = async () => (await admin.from("bookings").select("id")).dat
 async function fillCheckout(page: Page, number: string) {
   await page.getByLabel("Full name").fill("Casey Customer");
   await page.getByLabel("Mobile phone").fill("408-555-0101");
+  // The demo card on file is the default; typed test cards are the other option.
+  await page.getByLabel("Use a different test card").check();
   await page.getByLabel("Card number").fill(number);
   await page.getByLabel("Expiry (MM/YY)").fill("12/30");
   await page.getByLabel("Security code").fill("123");

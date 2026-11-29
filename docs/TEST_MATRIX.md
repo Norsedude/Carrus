@@ -70,6 +70,12 @@ Levels: U = `tests/unit`, I = `tests/integration`, E = `tests/e2e` (real browser
 | MC-DEMO01 | Demo page signs in as demo partner/customer; accounts are idempotent | Pass | I, E |
 | MC-AV01 | Profile photo upload (content-checked, owner only) shows in the header | Pass | I, E |
 | MC-FL01 | Fleet page shows listing photos and labeled sample reviews | Pass | E |
+| MC-PP01 | Demo card on file preselected; checkout works without typing a card (guest and signed in) | Pass | U, E |
+| MC-PP02 | Trip page shows car, host, pickup place, map, directions, host instructions, checklist, at-pickup steps | Pass | E |
+| MC-PP03 | Agreement signed once; license/insurance upload content-checked; wrong type refused | Pass | U, I, E |
+| MC-PP04 | Paperwork readable only by renter, host, admin; not writable by users; bucket private; signed links work | Pass | I, E |
+| MC-PP05 | Guest inbox: to-dos and own messages only; mark read; host inbox shows tasks and paperwork | Pass | I, E |
+| MC-PP06 | Guest completes pickup photos without an account | Pass | E |
 | MB-API01 | `/api/search` matches the search page; invalid input returns `{ error }` | Pass | manual (curl) |
 
 ## Added coverage (not in the source test document)

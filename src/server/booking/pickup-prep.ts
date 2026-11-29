@@ -1,0 +1,117 @@
+import "server-only";
+import { DOCUMENT_KINDS, prepTasks, type DocumentKind, type PrepTask } from "@/lib/pickup-tasks";
+import type { BookingRow } from "@/server/booking/access";
+import type { VehicleSnapshot } from "@/server/booking/service";
+import type { Db } from "@/server/vehicles/repository";
+
+export const RENTER_DOCS_BUCKET = "renter-documents";
+const SIGNED_URL_SECONDS = 600;
+
+export const DEFAULT_PICKUP_INSTRUCTIONS =
+  "Meet your host at the pickup location at your pickup time. Bring the driver's license you uploaded. " +
+  "Before you drive away, walk around the car with the host and take the pickup photos in Carrus; the host hands over the keys after that.";
+
+export type RenterDocument = { kind: DocumentKind; url: string | null; contentType: string; uploadedAt: string };
+export type Paperwork = {
+  agreement: { signerName: string; signedAt: string; version: string } | null;
+  documents: RenterDocument[];
+};
+
+export type Host = {
+  name: string;
+  kind: string;
+  verified: boolean;
+  memberSince: string;
+  avatarUrl: string | null;
+  listings: number;
+};
+
+export type PickupPrep = Paperwork & {
+  host: Host | null;
+  pickup: { label: string; lat: number; lng: number; instructions: string; custom: boolean } | null;
+  pickupChecked: boolean;
+  tasks: PrepTask[];
+};
+
+/** Agreement and documents, with ten-minute signed links. Caller must have checked access. */
+export async function loadPaperwork(admin: Db, bookingId: string): Promise<Paperwork> {
+  const [{ data: agreement }, { data: docs }] = await Promise.all([
+    admin.from("rental_agreements").select("signer_name, signed_at, version").eq("booking_id", bookingId).maybeSingle(),
+    admin.from("renter_documents").select("kind, storage_path, content_type, uploaded_at").eq("booking_id", bookingId),
+  ]);
+  const rows = docs ?? [];
+  const urls = new Map<string, string>();
+  if (rows.length) {
+    const { data } = await admin.storage.from(RENTER_DOCS_BUCKET).createSignedUrls(rows.map((r) => r.storage_path), SIGNED_URL_SECONDS);
+    for (const s of data ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+  }
+  return {
+    agreement: agreement ? { signerName: agreement.signer_name, signedAt: agreement.signed_at, version: agreement.version } : null,
+    documents: rows
+      .filter((r): r is typeof r & { kind: DocumentKind } => (DOCUMENT_KINDS as readonly string[]).includes(r.kind))
+      .map((r) => ({ kind: r.kind, url: urls.get(r.storage_path) ?? null, contentType: r.content_type, uploadedAt: r.uploaded_at })),
+  };
+}
+
+/** Everything the post-booking page needs. Caller must have checked access. */
+export async function loadPickupPrep(admin: Db, booking: BookingRow): Promise<PickupPrep> {
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  const [paperwork, { data: car }, { data: partner }, { count: checks }] = await Promise.all([
+    loadPaperwork(admin, booking.id),
+    admin.from("vehicles").select("latitude, longitude, pickup_instructions").eq("id", booking.vehicle_id).maybeSingle(),
+    admin.from("partners").select("id, display_name, kind, verification_status, created_at, owner_user_id").eq("id", booking.partner_id).maybeSingle(),
+    admin.from("inspections").select("id", { count: "exact", head: true }).eq("booking_id", booking.id).eq("stage", "pickup"),
+  ]);
+  let host: Host | null = null;
+  if (partner) {
+    const [{ data: profile }, { count }] = await Promise.all([
+      admin.from("profiles").select("avatar_url").eq("id", partner.owner_user_id).maybeSingle(),
+      admin.from("vehicles").select("id", { count: "exact", head: true }).eq("partner_id", partner.id).eq("lifecycle_status", "published"),
+    ]);
+    host = {
+      name: partner.display_name.replace(/ \((CUSTOMER|PARTNER)-\d+\)$/, ""),
+      kind: partner.kind,
+      verified: partner.verification_status === "verified",
+      memberSince: partner.created_at,
+      avatarUrl: profile?.avatar_url ?? null,
+      listings: count ?? 0,
+    };
+  }
+  const pickupChecked = (checks ?? 0) > 0;
+  const custom = Boolean(car?.pickup_instructions?.trim());
+  return {
+    ...paperwork,
+    host,
+    pickup: car ? { label: v.locationLabel, lat: car.latitude, lng: car.longitude, instructions: custom ? car.pickup_instructions!.trim() : DEFAULT_PICKUP_INSTRUCTIONS, custom } : null,
+    pickupChecked,
+    tasks: prepTasks({
+      state: booking.state,
+      agreementSigned: Boolean(paperwork.agreement),
+      documents: paperwork.documents.map((d) => d.kind),
+      pickupChecked,
+    }),
+  };
+}
+
+/** Once per booking: tell the renter what to do before pickup. */
+export async function notifyPickupPrep(admin: Db, bookingId: string): Promise<void> {
+  const { data: b } = await admin.from("bookings").select("id, reference, customer_id, state").eq("id", bookingId).maybeSingle();
+  if (!b || !["pending_partner", "confirmed", "ready_for_pickup"].includes(b.state)) return;
+  const { count } = await admin.from("notifications").select("id", { count: "exact", head: true }).eq("booking_id", b.id).eq("kind", "booking.prep");
+  if ((count ?? 0) > 0) return;
+  await admin.from("notifications").insert({
+    user_id: b.customer_id,
+    booking_id: b.id,
+    kind: "booking.prep",
+    title: `Before pickup: 3 steps for ${b.reference}`,
+    body: "Sign the rental agreement and upload your driver's license and proof of insurance. At pickup you will take photos of the car.",
+    link: `/bookings/${b.id}/confirmation#get-ready`,
+  });
+}
+
+/** A short in-app message to the partner who owns the booking. */
+export async function notifyHost(admin: Db, booking: Pick<BookingRow, "id" | "partner_id">, kind: string, title: string, body: string): Promise<void> {
+  const { data: partner } = await admin.from("partners").select("owner_user_id").eq("id", booking.partner_id).maybeSingle();
+  if (!partner) return;
+  await admin.from("notifications").insert({ user_id: partner.owner_user_id, booking_id: booking.id, kind, title, body, link: `/partner/reservations/${booking.id}` });
+}

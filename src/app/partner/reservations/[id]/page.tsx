@@ -18,6 +18,8 @@ import { getInspections } from "@/server/inspections/service";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import { expirePendingRequests } from "@/server/booking/requests";
+import { loadPaperwork } from "@/server/booking/pickup-prep";
+import { DOCUMENT_KINDS, DOCUMENT_LABELS } from "@/lib/pickup-tasks";
 
 const RESULTS: Record<string, { tone: "success" | "warning" | "error"; text: string }> = {
   confirmed: { tone: "success", text: "Request approved. The customer has been notified." },
@@ -37,7 +39,8 @@ export default async function PartnerReservationPage({ params, searchParams }: {
   const { data: b } = await db.from("bookings").select("*").eq("id", id).eq("partner_id", partner.id).maybeSingle();
   if (!b) notFound();
   const vehicle = b.vehicle_snapshot as unknown as VehicleSnapshot;
-  const inspections = await getInspections(db, createAdminClient(), b.id);
+  const admin = createAdminClient();
+  const [inspections, paperwork] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b.id)]);
 
   return (
     <PageShell title={`Reservation ${b.reference}`}>
@@ -56,6 +59,36 @@ export default async function PartnerReservationPage({ params, searchParams }: {
               {b.contact_phone ? ` · ${b.contact_phone}` : ""}
             </p>
           </div>
+          <section className={`${cardCls} p-5`} aria-labelledby="paperwork-heading" data-testid="renter-paperwork">
+            <h2 id="paperwork-heading" className="text-xl">Renter paperwork</h2>
+            <ul className="mt-3 divide-y hairline text-sm">
+              <li className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-testid="paperwork-agreement">
+                <span className="font-medium text-gray-900">Rental agreement</span>
+                {paperwork.agreement ? (
+                  <span className="text-emerald-700">Signed by {paperwork.agreement.signerName} · {formatDateTime(paperwork.agreement.signedAt, vehicle.timeZone)}</span>
+                ) : (
+                  <span className="text-gray-500">Not signed yet</span>
+                )}
+              </li>
+              {DOCUMENT_KINDS.map((kind) => {
+                const d = paperwork.documents.find((x) => x.kind === kind);
+                return (
+                  <li key={kind} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-testid={`paperwork-${kind}`}>
+                    <span className="font-medium text-gray-900">{DOCUMENT_LABELS[kind]}</span>
+                    {d ? (
+                      <span className="text-emerald-700">
+                        Uploaded {formatDateTime(d.uploadedAt, vehicle.timeZone)}
+                        {d.url && <> · <a href={d.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">View</a></>}
+                      </span>
+                    ) : (
+                      <span className="text-gray-500">Not uploaded yet</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-xs text-gray-500">Check the license at pickup matches the uploaded one. Links expire after ten minutes; reload to get new ones.</p>
+          </section>
           <CancelResult result={cancel} />
           {b.state === "cancelled" && (
             <Notice tone="warning" title="Cancelled">

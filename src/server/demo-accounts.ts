@@ -54,6 +54,11 @@ const DEMO_FLEET = [
   { make: "Ford", model: "Explorer", year: 2024, color: "Black", type: "SUV", seats: 7, daily: 8400, photo: "/vehicles/ford-explorer.jpg", mode: "instant" },
 ] as const;
 
+const DEMO_PICKUP =
+  "Take the free shuttle to the SJC Rental Car Center. Our demo desk is on level 1, stall row D. " +
+  "Show your reservation reference and the driver's license you uploaded; we walk around the car with you, then hand over the keys. " +
+  "Return to the same row and leave the keys at the desk.";
+
 async function ensurePartner(admin: Db, userId: string): Promise<void> {
   let { data: partner } = await admin.from("partners").select("id").eq("owner_user_id", userId).maybeSingle();
   if (!partner) {
@@ -67,7 +72,10 @@ async function ensurePartner(admin: Db, userId: string): Promise<void> {
   await admin.from("user_roles").upsert({ user_id: userId, role: "partner" }, { onConflict: "user_id,role", ignoreDuplicates: true });
 
   const { count } = await admin.from("vehicles").select("id", { count: "exact", head: true }).eq("partner_id", partner.id);
-  if ((count ?? 0) > 0) return;
+  if ((count ?? 0) > 0) {
+    await admin.from("vehicles").update({ pickup_instructions: DEMO_PICKUP }).eq("partner_id", partner.id).is("pickup_instructions", null);
+    return;
+  }
   const [{ data: provider }, { data: policy }] = await Promise.all([
     admin.from("providers").select("id").eq("adapter_key", "carrus").single(),
     admin.from("pricing_policies").select("id").eq("key", "flat-fees").eq("version", 1).single(),
@@ -90,6 +98,7 @@ async function ensurePartner(admin: Db, userId: string): Promise<void> {
         seats: car.seats,
         transmission: "Automatic",
         description: `Demo listing from the ${DEMO_ACCOUNTS.partner.name}. Bookings use simulated payments.`,
+        pickup_instructions: DEMO_PICKUP,
         location_label: "San José Mineta International Airport (SJC)",
         latitude: 37.3639 + (i - 1) * 0.004,
         longitude: -121.9289 + (i - 1) * 0.005,

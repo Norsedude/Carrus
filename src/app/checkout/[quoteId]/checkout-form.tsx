@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { CreditCard } from "lucide-react";
 import { checkoutAction, type CheckoutState } from "@/app/actions/booking";
 import { Field, Notice, btnPrimary, btnSecondary } from "@/components/ui";
 
@@ -21,7 +22,10 @@ export function CheckoutForm({
   requestMode?: boolean;
 }) {
   const [state, action, pending] = useActionState(checkoutAction, initial);
+  const [payWith, setPayWith] = useState<"saved" | "other">(initial.values.payWith ?? "saved");
   const e = state.fieldErrors;
+  const tile = (active: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors duration-300 ${active ? "border-accent bg-accent-soft/40" : "border-gray-300 hover:border-gray-500"}`;
 
   if (state.blocked) {
     return (
@@ -61,18 +65,40 @@ export function CheckoutForm({
 
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Payment (demo)</legend>
-        <Notice tone="warning" title="Simulated payment. No real charge is made.">
-          Do not enter a real card. Use a test card: <code className="font-mono">4242 4242 4242 4242</code> approves,{" "}
-          <code className="font-mono">4000 0000 0000 0002</code> declines,{" "}
-          <code className="font-mono">4000 0000 0000 0077</code> approves after a short delay. Any future expiry, any 3-digit
-          code and any 5-digit ZIP work. Card details are not stored.
-        </Notice>
-        <Field label="Card number" name="cardNumber" inputMode="numeric" autoComplete="off" error={e.cardNumber} />
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Expiry (MM/YY)" name="cardExpiry" autoComplete="off" placeholder="12/30" defaultValue={state.values.cardExpiry} error={e.cardExpiry} />
-          <Field label="Security code" name="cardCvc" inputMode="numeric" autoComplete="off" error={e.cardCvc} />
-          <Field label="Billing ZIP" name="cardZip" inputMode="numeric" autoComplete="off" defaultValue={state.values.cardZip} error={e.cardZip} />
+        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
+          <label className={tile(payWith === "saved")}>
+            <input type="radio" name="payWith" value="saved" checked={payWith === "saved"} onChange={() => setPayWith("saved")} className="mt-1 size-4 accent-brand" />
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 font-semibold text-gray-900"><CreditCard className="size-4 text-accent" aria-hidden /> Demo Visa •••• 4242</span>
+              <span className="mt-0.5 block text-sm text-gray-600">Card on file · expires 12/30</span>
+            </span>
+          </label>
+          <label className={tile(payWith === "other")}>
+            <input type="radio" name="payWith" value="other" checked={payWith === "other"} onChange={() => setPayWith("other")} className="mt-1 size-4 accent-brand" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-gray-900">Use a different test card</span>
+              <span className="mt-0.5 block text-sm text-gray-600">Try a decline or a slow approval</span>
+            </span>
+          </label>
         </div>
+        <p className="text-sm text-gray-600" data-testid="demo-card-note">
+          Simulated payment: every account and guest has this demo card on file, so you can check out without typing card details. No real charge is made.
+        </p>
+        {payWith === "other" && (
+          <div className="space-y-4">
+            <Notice tone="warning" title="Do not enter a real card.">
+              <code className="font-mono">4242 4242 4242 4242</code> approves, <code className="font-mono">4000 0000 0000 0002</code> declines,{" "}
+              <code className="font-mono">4000 0000 0000 0077</code> approves after a short delay. Any future expiry, any 3-digit code and any 5-digit
+              ZIP work. Card details are not stored.
+            </Notice>
+            <Field label="Card number" name="cardNumber" inputMode="numeric" autoComplete="off" error={e.cardNumber} />
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Expiry (MM/YY)" name="cardExpiry" autoComplete="off" placeholder="12/30" defaultValue={state.values.cardExpiry} error={e.cardExpiry} />
+              <Field label="Security code" name="cardCvc" inputMode="numeric" autoComplete="off" error={e.cardCvc} />
+              <Field label="Billing ZIP" name="cardZip" inputMode="numeric" autoComplete="off" defaultValue={state.values.cardZip} error={e.cardZip} />
+            </div>
+          </div>
+        )}
       </fieldset>
 
       <div>

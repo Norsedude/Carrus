@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/app/actions/auth";
 import { getSessionUser } from "@/lib/auth/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { getCustomerAccess } from "@/server/booking/access";
 import { recordPickupCheck } from "@/server/inspections/service";
 import { MESSAGES, PHOTO_CATEGORIES, type PhotoCategory } from "@/server/inspections/rules";
 
@@ -53,9 +54,13 @@ export async function markReadyAction(_prev: FormState, form: FormData): Promise
 export async function pickupCheckAction(_prev: FormState, form: FormData): Promise<FormState> {
   const bookingId = text(form, "bookingId");
   const returnTo = `/trips/${bookingId}/pickup-check`;
-  const user = await getSessionUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
   if (!isUuid(bookingId)) return { tone: "error", message: "Reservation not found.", fieldErrors: {}, values: {} };
+  // The customer, or the guest who booked in this browser (filed under a password-less account).
+  const access = await getCustomerAccess(bookingId);
+  if (!access) {
+    if (!(await getSessionUser())) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+    return { tone: "error", message: "Reservation not found.", fieldErrors: {}, values: {} };
+  }
 
   const values = {
     exteriorDamage: text(form, "exteriorDamage"),
@@ -68,7 +73,7 @@ export async function pickupCheckAction(_prev: FormState, form: FormData): Promi
     if (file instanceof File) photos[category] = file;
   }
 
-  const result = await recordPickupCheck(createAdminClient(), user.id, bookingId, {
+  const result = await recordPickupCheck(createAdminClient(), access.actorId, bookingId, {
     ...values,
     acknowledged: form.get("acknowledged") === "on",
     photos,
@@ -77,6 +82,7 @@ export async function pickupCheckAction(_prev: FormState, form: FormData): Promi
     return { tone: "error", message: result.message, fieldErrors: result.fieldErrors, values: { ...values, acknowledged: form.get("acknowledged") === "on" ? "on" : "" } };
   }
   revalidatePath(`/trips/${bookingId}`);
+  revalidatePath(`/bookings/${bookingId}/confirmation`);
   revalidatePath(`/partner/reservations/${bookingId}`);
-  redirect(`/trips/${bookingId}?checked=1`);
+  redirect(`${access.home}?checked=1`);
 }

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
 import { InspectionRecord } from "@/components/inspection-record";
+import { AtPickup, CarAndHost, GetReady, PickupDetails } from "@/components/pickup-prep";
 import { PriceBreakdownView } from "@/components/price";
 import { TripPlanner } from "@/components/trip-planner";
 import { TripSummary } from "@/components/trip-summary";
@@ -15,6 +16,7 @@ import { RATES_AS_OF, nearestMetro } from "@/lib/regional-rates";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { previewCancellation } from "@/server/booking/cancellation";
+import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { getInspections } from "@/server/inspections/service";
@@ -40,12 +42,15 @@ export default async function TripPage({
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const price = b.price_snapshot as unknown as PriceBreakdown;
   const admin = createAdminClient();
-  const [inspections, { data: car }] = await Promise.all([
+  const [inspections, { data: car }, prep] = await Promise.all([
     getInspections(db, admin, b.id),
     admin.from("vehicles").select("latitude, longitude").eq("id", b.vehicle_id).maybeSingle(),
+    loadPickupPrep(admin, b),
   ]);
   const pickup = inspections.find((i) => i.stage === "pickup");
-  const preview = previewCancellation(b, "customer", getNow());
+  const now = getNow();
+  const preview = previewCancellation(b, "customer", now);
+  const freeCancelUntil = preview.allowed && now.getTime() <= preview.freeUntil.getTime() ? formatDateTime(preview.freeUntil, v.timeZone) : null;
   const start = car ? { label: v.locationLabel, lat: car.latitude, lng: car.longitude } : null;
   const metro = start ? nearestMetro(start) : null;
   const upcoming = !["cancelled", "declined", "expired", "completed", "payment_failed"].includes(b.state);
@@ -87,6 +92,9 @@ export default async function TripPage({
             <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
             <p className="text-sm text-gray-700">Driver: {b.contact_name} · {b.contact_phone}</p>
           </div>
+          <CarAndHost booking={b} prep={prep} />
+          <GetReady booking={b} prep={prep} pickupCheckHref={`/trips/${b.id}/pickup-check`} freeCancelUntil={freeCancelUntil} />
+          {upcoming && <PickupDetails booking={b} prep={prep} />}
 
           {start && metro && upcoming && (
             <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="planner-heading">
@@ -103,6 +111,7 @@ export default async function TripPage({
             </section>
           )}
 
+          {upcoming && b.state !== "active" && <AtPickup booking={b} prep={prep} freeCancelUntil={freeCancelUntil} />}
           <section className={`${cardCls} p-5`} aria-labelledby="timeline-heading">
             <h2 id="timeline-heading" className="text-xl">Timeline</h2>
             <ol className="mt-3 space-y-2 border-l-2 border-gray-200 pl-4 text-sm text-gray-700">

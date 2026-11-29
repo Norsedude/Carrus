@@ -5,6 +5,17 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-11-28
 
+### Milestone C, part 2: pickup preparation (2026-11-28, branch `feat/milestone-c`)
+
+Migration `20261129000001_pickup_prep.sql`.
+
+- **Demo card on file (D-040):** checkout offers "Demo Visa •••• 4242" preselected for every account and guest; "Use a different test card" keeps the decline and slow-approval cards.
+- **Post-booking trip page:** checkout lands on a page with the car, the host (verified badge, since, cars listed, photo), pickup and return place with map, directions link and the host's pickup instructions (new listing field), a "Get ready" checklist, what to do at pickup and at return, and cancellation terms. Also shown on `/trips/[id]`.
+- **Paperwork (D-041):** renters sign a typed-name rental agreement and upload a driver's license and proof of insurance (photo or PDF, content-checked, private `renter-documents` bucket, 10-minute signed links). The host sees status and files on the reservation page and gets inbox messages.
+- **Inbox for everyone (D-042):** `/inbox` lists to-dos (sign, upload, pickup photos; for hosts: respond, prepare car with paperwork status) and messages. Guests get an inbox for bookings made in their browser (signed cookie) and a header bell; notifications are linked to bookings so guests only see their own. Guests can also take the pickup photos.
+
+Last full check run (2026-11-28, part 2): lint, typecheck, 105 unit, 56 integration, 28 browser tests, all passed.
+
 ### Milestone C, part 1 (2026-11-28, branch `feat/milestone-c`)
 
 Migration `20261128000001_cancellation_and_avatars.sql`.

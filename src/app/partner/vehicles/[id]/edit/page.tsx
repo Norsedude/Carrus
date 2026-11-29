@@ -50,6 +50,7 @@ export default async function EditVehiclePage({ params }: { params: Promise<{ id
             seats: String(v.seats),
             transmission: v.transmission,
             description: v.description,
+            pickupInstructions: v.pickup_instructions ?? "",
             locationId: location?.id ?? "",
             dailyRate: (v.daily_rate_cents / 100).toFixed(2),
             availableFrom: w ? utcToZonedLocal(new Date(w.start_at), v.time_zone) : "",
