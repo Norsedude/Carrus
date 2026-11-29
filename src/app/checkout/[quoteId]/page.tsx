@@ -46,6 +46,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
                 cardExpiry: "",
                 cardZip: "",
                 guestEmail: "",
+                payWith: "saved",
               },
             }}
           />

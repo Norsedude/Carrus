@@ -39,6 +39,9 @@ export function LoginForm({ next, rememberedEmail = "" }: { next: string; rememb
       <p className="text-sm text-gray-700">
         New to Carrus? <Link href={withNext("/signup")} className={linkCls}>Create an account</Link>
       </p>
+      <p className="text-sm text-gray-700">
+        Just looking? <Link href="/demo" className={linkCls}>Try a demo partner or customer account</Link>
+      </p>
     </form>
   );
 }

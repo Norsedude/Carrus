@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "contact_name": string,"contact_phone": string,"created_at": string,"customer_id": string,"decline_reason": string | null,"id": string,"partner_approved_at": string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id": string | null,"ready_at": string | null,"ready_by": string | null,"reference": string,"respond_by": string | null,"return_at": string,"state": string,"total_cents": number,"updated_at": string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                    "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"contact_name": string,"contact_phone": string,"created_at": string,"customer_id": string,"decline_reason": string | null,"id": string,"partner_approved_at": string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id": string | null,"ready_at": string | null,"ready_by": string | null,"reference": string,"refund_cents": number | null,"respond_by": string | null,"return_at": string,"state": string,"total_cents": number,"updated_at": string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id": string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference": string,"respond_by"?: string | null,"return_at": string,"state": string,"total_cents": number,"updated_at"?: string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id": string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference": string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at": string,"state": string,"total_cents": number,"updated_at"?: string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
                   }
                   Update: {
-                    "contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id"?: string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id"?: string,"pickup_at"?: string,"price_snapshot"?: NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference"?: string,"respond_by"?: string | null,"return_at"?: string,"state"?: string,"total_cents"?: number,"updated_at"?: string,"vehicle_id"?: string,"vehicle_snapshot"?: NonNullable<Json>
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id"?: string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id"?: string,"pickup_at"?: string,"price_snapshot"?: NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference"?: string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at"?: string,"state"?: string,"total_cents"?: number,"updated_at"?: string,"vehicle_id"?: string,"vehicle_snapshot"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -177,17 +177,23 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"email_status": string,"id": string,"kind": string,"link": string | null,"read_at": string | null,"title": string,"user_id": string
+                    "body": string,"booking_id": string | null,"created_at": string,"email_status": string,"id": string,"kind": string,"link": string | null,"read_at": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"email_status"?: string,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"title": string,"user_id": string
+                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"email_status"?: string,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "notifications_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"occupancy": {
                   Row: {
@@ -291,14 +297,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "account_status": string,"created_at": string,"display_name": string,"id": string,"phone": string | null,"updated_at": string
+                    "account_status": string,"avatar_url": string | null,"created_at": string,"display_name": string,"id": string,"phone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_status"?: string,"created_at"?: string,"display_name"?: string,"id": string,"phone"?: string | null,"updated_at"?: string
+                    "account_status"?: string,"avatar_url"?: string | null,"created_at"?: string,"display_name"?: string,"id": string,"phone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "account_status"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"phone"?: string | null,"updated_at"?: string
+                    "account_status"?: string,"avatar_url"?: string | null,"created_at"?: string,"display_name"?: string,"id"?: string,"phone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -334,6 +340,46 @@ isOneToOne: false
       columns: ["vehicle_id"]
 isOneToOne: false
       referencedRelation: "vehicles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rental_agreements": {
+                  Row: {
+                    "booking_id": string,"signed_at": string,"signed_by": string,"signer_name": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"signed_at"?: string,"signed_by": string,"signer_name": string,"version": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"signed_at"?: string,"signed_by"?: string,"signer_name"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rental_agreements_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"renter_documents": {
+                  Row: {
+                    "booking_id": string,"content_type": string,"id": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at": string,"uploaded_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"content_type": string,"id"?: string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"content_type"?: string,"id"?: string,"kind"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "renter_documents_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
       referencedColumns: ["id"]
     }
                   ]
@@ -387,14 +433,14 @@ isOneToOne: false
                   ]
                 },"vehicles": {
                   Row: {
-                    "approved_at": string | null,"booking_mode": string,"cancellation_policy": string,"color": string,"created_at": string,"daily_rate_cents": number,"description": string,"id": string,"latitude": number,"lifecycle_status": string,"location_label": string,"longitude": number,"make": string,"model": string,"partner_id": string,"pricing_policy_id": string,"provider_id": string,"public_code": string,"seats": number,"time_zone": string,"transmission": string,"updated_at": string,"vehicle_type": string,"year": number
+                    "approved_at": string | null,"booking_mode": string,"cancellation_policy": string,"color": string,"created_at": string,"daily_rate_cents": number,"description": string,"id": string,"latitude": number,"lifecycle_status": string,"location_label": string,"longitude": number,"make": string,"model": string,"partner_id": string,"pickup_instructions": string | null,"pricing_policy_id": string,"provider_id": string,"public_code": string,"seats": number,"time_zone": string,"transmission": string,"updated_at": string,"vehicle_type": string,"year": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"booking_mode"?: string,"cancellation_policy"?: string,"color"?: string,"created_at"?: string,"daily_rate_cents": number,"description"?: string,"id"?: string,"latitude": number,"lifecycle_status"?: string,"location_label": string,"longitude": number,"make": string,"model": string,"partner_id": string,"pricing_policy_id": string,"provider_id": string,"public_code": string,"seats": number,"time_zone"?: string,"transmission"?: string,"updated_at"?: string,"vehicle_type": string,"year": number
+                    "approved_at"?: string | null,"booking_mode"?: string,"cancellation_policy"?: string,"color"?: string,"created_at"?: string,"daily_rate_cents": number,"description"?: string,"id"?: string,"latitude": number,"lifecycle_status"?: string,"location_label": string,"longitude": number,"make": string,"model": string,"partner_id": string,"pickup_instructions"?: string | null,"pricing_policy_id": string,"provider_id": string,"public_code": string,"seats": number,"time_zone"?: string,"transmission"?: string,"updated_at"?: string,"vehicle_type": string,"year": number
                   }
                   Update: {
-                    "approved_at"?: string | null,"booking_mode"?: string,"cancellation_policy"?: string,"color"?: string,"created_at"?: string,"daily_rate_cents"?: number,"description"?: string,"id"?: string,"latitude"?: number,"lifecycle_status"?: string,"location_label"?: string,"longitude"?: number,"make"?: string,"model"?: string,"partner_id"?: string,"pricing_policy_id"?: string,"provider_id"?: string,"public_code"?: string,"seats"?: number,"time_zone"?: string,"transmission"?: string,"updated_at"?: string,"vehicle_type"?: string,"year"?: number
+                    "approved_at"?: string | null,"booking_mode"?: string,"cancellation_policy"?: string,"color"?: string,"created_at"?: string,"daily_rate_cents"?: number,"description"?: string,"id"?: string,"latitude"?: number,"lifecycle_status"?: string,"location_label"?: string,"longitude"?: number,"make"?: string,"model"?: string,"partner_id"?: string,"pickup_instructions"?: string | null,"pricing_policy_id"?: string,"provider_id"?: string,"public_code"?: string,"seats"?: number,"time_zone"?: string,"transmission"?: string,"updated_at"?: string,"vehicle_type"?: string,"year"?: number
                   }
                   Relationships: [
                     {
@@ -428,6 +474,9 @@ isOneToOne: false
                            },
 "begin_booking":
 { Args: { "_contact_name": string,"_contact_phone": string,"_hash": string,"_hold_seconds"?: number,"_key": string,"_quote": string,"_user": string }; Returns: Json
+                           },
+"cancel_booking":
+{ Args: { "_actor": string,"_booking": string,"_reason"?: string,"_role": string }; Returns: Json
                            },
 "expire_pending_requests":
 { Args: Record<PropertyKey, never>; Returns: number

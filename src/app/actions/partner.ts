@@ -77,7 +77,7 @@ export async function saveVehicleAction(_prev: FormState, form: FormData): Promi
   const vehicleId = text(form, "vehicleId");
   const intent = (INTENTS as readonly string[]).includes(text(form, "intent")) ? (text(form, "intent") as Intent) : "draft";
   const values: Record<string, string> = {};
-  for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "description", "locationId", "dailyRate", "bookingMode"]) {
+  for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "description", "pickupInstructions", "locationId", "dailyRate", "bookingMode"]) {
     values[key] = text(form, key);
   }
   // Availability: one or more windows ("availableFrom"/"availableUntil" pairs).
@@ -129,6 +129,7 @@ export async function saveVehicleAction(_prev: FormState, form: FormData): Promi
     seats,
     transmission: values.transmission === "Manual" ? "Manual" : "Automatic",
     description: values.description,
+    pickup_instructions: values.pickupInstructions.slice(0, 1000) || null,
     location_label: location.label,
     latitude: location.coordinates.lat,
     longitude: location.coordinates.lng,

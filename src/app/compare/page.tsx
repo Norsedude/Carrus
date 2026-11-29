@@ -12,6 +12,7 @@ import { formatCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { freshExternalListing } from "@/server/booking/external-demo";
+import { ensureLocation } from "@/server/search/geocode";
 import { distanceMiles, resolveLocation } from "@/server/search/location";
 import type { VehicleListing } from "@/server/search/types";
 import { validateDates, type RawParams } from "@/server/search/validator";
@@ -49,7 +50,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const origin = location ? resolveLocation(location) : null;
+  const origin = location ? ((await ensureLocation(location)) ?? resolveLocation(location)) : null;
   const tz = origin?.timeZone ?? "America/Los_Angeles";
   const dates = validateDates(pickup, ret, tz, getNow());
   if (!dates.ok) {

@@ -39,10 +39,8 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await page.getByRole("link", { name: "Continue to checkout" }).click();
   await page.getByLabel("Full name").fill("Casey Customer");
   await page.getByLabel("Mobile phone").fill("408-555-0101");
-  await page.getByLabel("Card number").fill("4242 4242 4242 4242");
-  await page.getByLabel("Expiry (MM/YY)").fill("12/30");
-  await page.getByLabel("Security code").fill("123");
-  await page.getByLabel("Billing ZIP").fill("95123");
+  // Pays with the demo card on file (selected by default).
+  await expect(page.getByLabel("Demo Visa •••• 4242")).toBeChecked();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: /Pay \$270\.00 and request/ }).click();
   await expect(page.getByRole("heading", { name: "Request sent to the host" })).toBeVisible();

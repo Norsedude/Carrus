@@ -130,6 +130,20 @@ export function VehicleForm({
         <label htmlFor="f-description" className="mb-1 block text-sm font-medium text-gray-800">Description</label>
         <textarea id="f-description" name="description" rows={3} defaultValue={v.description} className={inputCls} />
       </div>
+      <div>
+        <label htmlFor="f-pickup" className="mb-1 block text-sm font-medium text-gray-800">Pickup instructions</label>
+        <textarea
+          id="f-pickup"
+          name="pickupInstructions"
+          rows={3}
+          maxLength={1000}
+          defaultValue={v.pickupInstructions}
+          placeholder="Where to meet, parking level and spot, how keys are handed over, your phone hours."
+          className={inputCls}
+          aria-describedby="f-pickup-hint"
+        />
+        <p id="f-pickup-hint" className="mt-1 text-xs text-gray-500">Shown to renters only after they book. Leave empty to use the standard instructions.</p>
+      </div>
       {isNew && <Notice>Save the listing first, then add photos on its edit page. New listings use the flat-fee pricing policy.</Notice>}
       <div className="flex flex-wrap gap-2">
         {isNew || status === "draft" ? (

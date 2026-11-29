@@ -1,53 +1,78 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { Inbox } from "lucide-react";
+import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
+import { AtPickup, CarAndHost, GetReady, PickupDetails } from "@/components/pickup-prep";
 import { PriceBreakdownView } from "@/components/price";
-import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
-import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
-import { readGuestAccess } from "@/lib/guest-access";
+import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
+import { openTaskCount } from "@/lib/pickup-tasks";
+import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
+import { getCustomerAccess } from "@/server/booking/access";
+import { previewCancellation } from "@/server/booking/cancellation";
+import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
-export const metadata: Metadata = { title: "Reservation confirmed" };
+export const metadata: Metadata = { title: "Your reservation" };
 
 /**
- * Read-only: shows a persisted booking. Refreshing or revisiting never
- * creates anything. Row-level security returns the row only to the customer
- * who made it (or the partner/admin); anyone else gets "not found".
+ * Where checkout lands: the reservation, the car and host, pickup place and
+ * instructions, and what to sign, upload and do at pickup. Read-only apart from
+ * those forms; refreshing never creates anything. Open to the booking's
+ * customer, or the guest who booked in this browser (signed cookie).
  */
-export default async function ConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ConfirmationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancel?: string; checked?: string }> }) {
   const { id } = await params;
+  const { cancel, checked } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await expirePendingRequests();
-  const user = await getSessionUser();
-  // Guests may open only the confirmations this browser created (signed cookie).
-  const guest = !user && (await readGuestAccess()).bookings.includes(id);
-  if (!user && !guest) redirect(`/login?next=${encodeURIComponent(`/bookings/${id}/confirmation`)}`);
-  const db = guest ? createAdminClient() : await createClient();
-  const query = db.from("bookings").select("*").eq("id", id);
-  const { data: booking } = await (user ? query.eq("customer_id", user.id) : query).maybeSingle();
-  if (!booking) notFound();
-  const { data: payments } = await db.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id);
+  const access = await getCustomerAccess(id);
+  if (!access) {
+    if (!(await getSessionUser())) redirect(`/login?next=${encodeURIComponent(`/bookings/${id}/confirmation`)}`);
+    notFound();
+  }
+  const { booking, viewer } = access;
+  const guest = viewer === "guest";
+  const admin = createAdminClient();
+  const [{ data: payments }, prep] = await Promise.all([
+    admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id),
+    loadPickupPrep(admin, booking),
+  ]);
   const paid = payments?.find((p) => p.state === "succeeded");
   const refunded = payments?.find((p) => p.state === "refunded");
   const state = booking.state;
   const title =
-    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : "Your reservation is confirmed";
-  const tz = (booking.vehicle_snapshot as unknown as VehicleSnapshot).timeZone;
+    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : state === "cancelled" ? "This reservation was cancelled" : "Your reservation is confirmed";
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  const tz = v.timeZone;
+  const now = getNow();
+  const preview = previewCancellation(booking, "customer", now, paid?.amount_cents ?? 0);
+  const freeCancelUntil = preview.allowed && now.getTime() <= preview.freeUntil.getTime() ? formatDateTime(preview.freeUntil, tz) : null;
+  const open = openTaskCount(prep.tasks);
+  const live = !["pending_partner", "declined", "expired", "cancelled"].includes(state);
 
   return (
-    <PageShell title={title}>
-      <div className="space-y-4">
+    <PageShell title={title} eyebrow={`${v.year} ${v.make} ${v.model}`}>
+      <div className="space-y-5">
+        <CancelResult result={cancel} />
+        {checked === "1" && prep.pickupChecked && <Notice tone="success">Pickup photos saved. Enjoy your trip.</Notice>}
+        {state === "cancelled" && (
+          <Notice tone="warning" title={`Reservation ${booking.reference}`}>
+            <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
+            Cancelled{booking.cancellation_reason ? `: ${booking.cancellation_reason}` : "."} Refunded {formatCents(booking.refund_cents ?? 0)} (simulated)
+            {booking.cancellation_fee_cents ? `; one day's rate of ${formatCents(booking.cancellation_fee_cents)} was kept` : ""}.
+          </Notice>
+        )}
         {state === "pending_partner" && (
           <Notice tone="info" title={`Request ${booking.reference}`}>
             <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
-            The host will accept or decline by {booking.respond_by ? formatDateTime(booking.respond_by, tz) : "within 24 hours"}. If they decline or do not answer, the simulated payment is refunded automatically.
+            The host will accept or decline by {booking.respond_by ? formatDateTime(booking.respond_by, tz) : "within 24 hours"}. If they decline or do not answer, the simulated payment is refunded automatically. You can get your paperwork ready below in the meantime.
           </Notice>
         )}
         {(state === "declined" || state === "expired") && (
@@ -57,35 +82,43 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
             {refunded ? ` and the simulated payment of ${formatCents(refunded.amount_cents)} was refunded.` : "."}
           </Notice>
         )}
-        {!["pending_partner", "declined", "expired"].includes(state) && (
-        <Notice tone="success" title={`Reservation ${booking.reference}`}>
-          <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
-          This exact vehicle is reserved for you. Keep this reference for pickup.
-          {guest && " It is saved to the email you entered; sign up or reset your password with that email to see it under Trips."}
-        </Notice>
+        {live && (
+          <Notice tone="success" title={`Reservation ${booking.reference}`}>
+            <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
+            This exact vehicle is reserved for you. Keep this reference for pickup.
+            {open > 0 && ` You have ${open} ${open === 1 ? "step" : "steps"} to finish before pickup.`}
+            {guest && " Everything is also in your inbox on this device."}
+          </Notice>
         )}
-        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-          <div className={`${cardCls} space-y-4 p-5`}>
-            <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={booking.state} /></p>
-            <TripSummary vehicle={booking.vehicle_snapshot as unknown as VehicleSnapshot} pickupAt={booking.pickup_at} returnAt={booking.return_at} />
-            <p className="text-sm text-gray-700">Driver: {booking.contact_name} · {booking.contact_phone}</p>
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 space-y-5">
+            <CarAndHost booking={booking} prep={prep} />
+            <GetReady booking={booking} prep={prep} pickupCheckHref={`/trips/${booking.id}/pickup-check`} freeCancelUntil={freeCancelUntil} />
+            {(live || state === "pending_partner") && <PickupDetails booking={booking} prep={prep} />}
+            {(live || state === "pending_partner") && state !== "completed" && <AtPickup booking={booking} prep={prep} freeCancelUntil={freeCancelUntil} />}
+            <CancelReservation bookingId={booking.id} back={`/bookings/${booking.id}/confirmation`} preview={preview} timeZone={tz} />
           </div>
-          <aside className={`${cardCls} h-fit space-y-4 p-5`}>
-            <PriceBreakdownView price={booking.price_snapshot as unknown as PriceBreakdown} heading="Price you agreed to" />
-            <p className="text-sm text-gray-700" data-testid="payment-line">
-              {paid
-                ? `Simulated payment of ${formatCents(paid.amount_cents)} recorded (demo, no real charge). Reference ${paid.provider_ref}.`
-                : "No payment is recorded for this reservation (fixture data)."}
-            </p>
+          <aside className="h-fit space-y-4 lg:sticky lg:top-24">
+            <div className={`${cardCls} space-y-4 p-5`}>
+              <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={booking.state} /></p>
+              <p className="text-sm text-gray-700">Driver: {booking.contact_name} · {booking.contact_phone}</p>
+              <PriceBreakdownView price={booking.price_snapshot as unknown as PriceBreakdown} heading="Price you agreed to" />
+              <p className="text-sm text-gray-700" data-testid="payment-line">
+                {paid
+                  ? `Simulated payment of ${formatCents(paid.amount_cents)} recorded (demo, no real charge). Reference ${paid.provider_ref}.`
+                  : "No payment is recorded for this reservation (fixture data)."}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Link href="/inbox" className={btnSecondary}><Inbox className="size-4" aria-hidden /> Open inbox</Link>
+              {guest ? (
+                <Link href="/signup" className={btnPrimary}>Create an account to track trips</Link>
+              ) : (
+                <Link href={`/trips/${booking.id}`} className={btnPrimary}>Trip planner and details</Link>
+              )}
+            </div>
           </aside>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {guest ? (
-            <Link href="/signup" className={btnPrimary}>Create an account to track trips</Link>
-          ) : (
-            <Link href="/trips" className={btnPrimary}>View my trips</Link>
-          )}
-          <Link href="/" className={btnSecondary}>Back to home</Link>
         </div>
       </div>
     </PageShell>

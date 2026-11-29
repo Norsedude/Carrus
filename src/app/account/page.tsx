@@ -5,6 +5,7 @@ import { ArrowUpRight, Bookmark, KeyRound, LogOut, Palette, ShieldCheck, Trash2,
 import { deleteSavedSearchAction } from "@/app/actions/account";
 import { logoutAction } from "@/app/actions/auth";
 import { ProfileForm } from "@/components/auth-forms";
+import { AvatarUploader } from "@/components/avatar-uploader";
 import { WheelArt } from "@/components/illustrations";
 import { PreferencesForm } from "@/components/preferences-form";
 import { Notice, btnSecondary, cardCls } from "@/components/ui";
@@ -45,7 +46,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     db.from("saved_searches").select("id, name, query, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
   ]);
   const name = (profile?.display_name || user.email || "").replace(/ \((CUSTOMER|PARTNER)-\d+\)$/, "");
-  const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "C";
   const now = getNow().getTime();
   const upcoming = (bookings ?? []).filter((b) => new Date(b.return_at).getTime() >= now && !["cancelled", "declined", "expired", "payment_failed"].includes(b.state)).length;
   const total = (bookings ?? []).length;
@@ -64,9 +64,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="relative overflow-hidden rounded-3xl bg-night p-7 text-snow sm:p-10">
         <WheelArt className="pointer-events-none absolute -right-6 -top-6 size-48 text-snow opacity-25 sm:size-64" />
         <div className="relative flex flex-wrap items-center gap-6">
-          <span className="flex size-20 items-center justify-center rounded-full bg-snow font-display text-3xl font-semibold text-[#111] sm:size-24 sm:text-4xl">
-            {initials}
-          </span>
+          <AvatarUploader url={user.avatarUrl} name={name || user.email} />
           <div className="min-w-0">
             <p className="font-display text-3xl font-medium sm:text-4xl">{name || "Your account"}</p>
             <p className="mt-1 text-snow/70" data-testid="account-email">{user.email}</p>

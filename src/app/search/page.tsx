@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { enabledAdapters, runSearch } from "@/server/search/service";
 import { SORT_OPTIONS, type SortOption } from "@/server/search/types";
+import { ensureLocation } from "@/server/search/geocode";
 import { validateSearch, type RawParams } from "@/server/search/validator";
 
 export const metadata: Metadata = { title: "Search results" };
@@ -31,6 +32,7 @@ const SAVED_NOTES: Record<string, { tone: "success" | "warning" | "error"; text:
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const raw = await searchParams;
+  await ensureLocation(raw.location);
   const validation = validateSearch(raw, getNow());
   const entered = { location: one(raw.location), pickup: one(raw.pickup), return: one(raw.return) };
   const filterErrors = validation.ok ? {} : validation.fieldErrors;
@@ -94,7 +96,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     (criteria.radiusMiles !== 25 ? 1 : 0);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[2400px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="sr-only">Vehicles near {criteria.locationLabel}</h1>
       <SearchForm defaults={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, return: criteria.returnLocal }} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[0.92rem]">
@@ -203,7 +205,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           )}
 
           {result.resultCount > 0 && <CompareHint trip={{ pickup: trip.pickup, ret: trip.ret, location: trip.location }} />}
-          <ul className="space-y-4">
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,38rem),1fr))]">
             {result.listings.map((listing) => (
               <VehicleCard key={listing.id} listing={listing} trip={trip} />
             ))}

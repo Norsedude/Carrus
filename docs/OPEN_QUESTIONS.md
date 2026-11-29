@@ -7,7 +7,7 @@ Each has a working default so development is not blocked. Answered questions kee
 | Q-01 | S1 runs Jan 15 10:00 to Jan 19 18:00 but is labeled four days. Change the return to Jan 19 10:00 (keeps the four-day expected prices, recommended), or change every expected total to five days? | Ceil rule: 18:00 return bills five days. Tests use a 10:00 return. |
 | Q-02 | Which pricing policy is the canonical default for new listings, and what are the two $30 lines in Mateo's $240 example actually called? | `flat-fees@v1`; lines named "Service fee" and "Taxes and surcharges". |
 | Q-03 | Confirm the instant / request booking split. | **Answered 2026-11-27:** both modes are built (D-029). |
-| Q-04 | Late cancellation: is the 24-hour cutoff inclusive, and what is charged after it? | Not built. |
+| Q-04 | Late cancellation: is the 24-hour cutoff inclusive, and what is charged after it? | **Default built 2026-11-28:** inclusive; one day's rate kept inside 24 h (D-034). Team: confirm. |
 | Q-05 | Hold durations: 10-minute checkout hold, 30-minute partner response? | **Answered 2026-11-27:** 10-minute checkout hold; 24-hour partner response (D-029). |
 | Q-06 | Allow an inquiry or waitlist while another customer holds the vehicle? | No; conflicting requests are rejected. |
 | Q-07 | Pickup inspection window: 15 or 20 minutes? | No window enforced yet (D-027). |

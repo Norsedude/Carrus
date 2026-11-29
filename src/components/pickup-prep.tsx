@@ -1,0 +1,224 @@
+import Link from "next/link";
+import { BadgeCheck, CalendarClock, CheckCircle2, Circle, ExternalLink, Fuel, MapPin, Navigation, ShieldCheck } from "lucide-react";
+import { Avatar } from "@/components/avatar";
+import { VehicleImage } from "@/components/brand";
+import { AgreementForm, DocumentUpload } from "@/components/pickup-prep-forms";
+import { TripsMap } from "@/components/trips-map";
+import { Badge, btnPrimary, cardCls } from "@/components/ui";
+import { formatCents } from "@/lib/money";
+import { DOCUMENT_LABELS, type DocumentKind } from "@/lib/pickup-tasks";
+import { AGREEMENT_DISCLAIMER, agreementSections } from "@/lib/rental-agreement";
+import { formatDateTime } from "@/lib/time";
+import type { BookingRow } from "@/server/booking/access";
+import type { PickupPrep } from "@/server/booking/pickup-prep";
+import type { VehicleSnapshot } from "@/server/booking/service";
+
+const monthYear = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+/** Car, host, pickup place and instructions. */
+export function CarAndHost({ booking, prep }: { booking: BookingRow; prep: PickupPrep }) {
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  const facts = [v.color, `${v.seats} seats`, v.transmission, v.vehicleType].filter(Boolean);
+  return (
+    <section className={`${cardCls} grid overflow-hidden md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]`} aria-labelledby="car-heading" data-testid="car-and-host">
+      <VehicleImage photoUrl={v.photoUrl} name={`${v.make} ${v.model}`} type={v.vehicleType} color={v.color} className="photo-luxe aspect-[16/10] h-full w-full rounded-none" sizes="(min-width: 768px) 30rem, 100vw" />
+      <div className="flex flex-col gap-5 p-5 sm:p-6">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-gray-500">Your car</p>
+          <h2 id="car-heading" className="mt-1 text-2xl">{v.year} {v.make} {v.model}</h2>
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {facts.map((f) => <li key={f}><Badge>{f}</Badge></li>)}
+            <li><Badge tone="blue">Listing {v.publicCode}</Badge></li>
+          </ul>
+        </div>
+        {prep.host && (
+          <div className="border-t hairline pt-5" data-testid="host-card">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-gray-500">Your host</p>
+            <div className="mt-2 flex items-center gap-3">
+              <Avatar url={prep.host.avatarUrl} name={prep.host.name} className="size-12 text-lg" />
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900">
+                  {prep.host.name}
+                  {prep.host.verified && <span className="inline-flex items-center gap-1 text-xs font-medium text-accent"><BadgeCheck className="size-4" aria-hidden /> Verified host</span>}
+                </p>
+                <p className="text-sm text-gray-600">
+                  {prep.host.kind === "company" ? "Rental company" : "Individual host"} · on Carrus since {monthYear(prep.host.memberSince)} · {prep.host.listings} {prep.host.listings === 1 ? "car" : "cars"} listed
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-gray-600">Your host gets your name and phone number for this trip, and updates from your Carrus inbox.</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function PickupDetails({ booking, prep }: { booking: BookingRow; prep: PickupPrep }) {
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  if (!prep.pickup) return null;
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${prep.pickup.lat},${prep.pickup.lng}`;
+  return (
+    <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="pickup-heading" data-testid="pickup-details">
+      <h2 id="pickup-heading" className="text-2xl">Pickup and return</h2>
+      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="space-y-4 text-sm text-gray-700">
+          <p className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">{prep.pickup.label}</span>Pickup and return at the same place</span></p>
+          <p className="flex gap-2"><CalendarClock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">Pickup {formatDateTime(booking.pickup_at, v.timeZone)}</span>Return by {formatDateTime(booking.return_at, v.timeZone)}</span></p>
+          <div className="rounded-2xl bg-gray-50 p-4" data-testid="pickup-instructions">
+            <p className="mb-1 font-semibold text-gray-900">{prep.pickup.custom ? "Instructions from your host" : "Pickup instructions"}</p>
+            <p className="whitespace-pre-line leading-relaxed">{prep.pickup.instructions}</p>
+          </div>
+          <a href={directions} target="_blank" rel="noopener noreferrer" className={`${btnPrimary} text-sm`}>
+            <Navigation className="size-4" aria-hidden /> Get directions
+          </a>
+        </div>
+        <TripsMap points={[{ lat: prep.pickup.lat, lng: prep.pickup.lng, label: prep.pickup.label, kind: "pickup" }]} className="h-64 lg:h-full lg:min-h-64" />
+      </div>
+    </section>
+  );
+}
+
+function TaskIcon({ done }: { done: boolean }) {
+  return done ? <CheckCircle2 className="size-5 shrink-0 text-emerald-600" aria-hidden /> : <Circle className="size-5 shrink-0 text-gray-300" aria-hidden />;
+}
+
+/** The checklist: agreement, license, insurance and pickup photos, each with its action. */
+export function GetReady({
+  booking,
+  prep,
+  pickupCheckHref,
+  freeCancelUntil,
+}: {
+  booking: BookingRow;
+  prep: PickupPrep;
+  pickupCheckHref: string;
+  freeCancelUntil: string | null;
+}) {
+  if (prep.tasks.length === 0) return null;
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  const done = prep.tasks.filter((t) => t.done).length;
+  const doc = (k: DocumentKind) => prep.documents.find((d) => d.kind === k);
+  const sections = agreementSections({
+    renter: booking.contact_name || "The renter",
+    host: prep.host?.name ?? v.partnerName,
+    vehicle: `${v.year} ${v.make} ${v.model} (${v.publicCode})`,
+    location: v.locationLabel,
+    pickup: formatDateTime(booking.pickup_at, v.timeZone),
+    dropoff: formatDateTime(booking.return_at, v.timeZone),
+    total: formatCents(booking.total_cents),
+    freeCancelUntil,
+  });
+
+  return (
+    <section id="get-ready" className={`${cardCls} scroll-mt-28 p-5 sm:p-6`} aria-labelledby="ready-heading" data-testid="get-ready">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="ready-heading" className="text-2xl">Get ready for pickup</h2>
+          <p className="mt-1 text-sm text-gray-600">Finish these before you arrive so pickup takes minutes.</p>
+        </div>
+        <p className="text-sm font-medium text-gray-900" data-testid="ready-progress">{done} of {prep.tasks.length} done</p>
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden>
+        <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${(done / prep.tasks.length) * 100}%` }} />
+      </div>
+      <ol className="mt-5 divide-y hairline">
+        {prep.tasks.map((t) => (
+          <li key={t.key} className="flex gap-3 py-4 first:pt-0 last:pb-0" data-testid="prep-task" data-task={t.key} data-done={t.done ? "true" : "false"}>
+            <TaskIcon done={t.done} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className={`font-semibold ${t.available || t.done ? "text-gray-900" : "text-gray-500"}`}>{t.title}</p>
+                <p className="text-sm text-gray-600">{t.detail}</p>
+              </div>
+              {t.key === "agreement" && (
+                <>
+                  {prep.agreement ? (
+                    <p className="text-sm text-emerald-700" data-testid="agreement-signed">Signed by {prep.agreement.signerName} on {formatDateTime(prep.agreement.signedAt, v.timeZone)}.</p>
+                  ) : null}
+                  <details className="group rounded-2xl border hairline" open={!prep.agreement}>
+                    <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-gray-900">Read the rental agreement</summary>
+                    <div className="max-h-72 space-y-3 overflow-y-auto border-t hairline px-4 py-3 text-sm leading-relaxed text-gray-700" tabIndex={0} aria-label="Rental agreement text">
+                      {sections.map((s) => (
+                        <div key={s.heading}>
+                          <p className="font-semibold text-gray-900">{s.heading}</p>
+                          <p>{s.body}</p>
+                        </div>
+                      ))}
+                      <p className="text-xs text-gray-500">{AGREEMENT_DISCLAIMER}</p>
+                    </div>
+                  </details>
+                  {!prep.agreement && <AgreementForm bookingId={booking.id} defaultName={booking.contact_name ?? ""} />}
+                </>
+              )}
+              {(t.key === "drivers_license" || t.key === "insurance") && (
+                <div className="flex flex-wrap items-start gap-3">
+                  {doc(t.key) && (
+                    <p className="text-sm text-emerald-700">
+                      Uploaded {formatDateTime(doc(t.key)!.uploadedAt, v.timeZone)}
+                      {doc(t.key)!.url && (
+                        <>
+                          {" · "}
+                          <a href={doc(t.key)!.url!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+                            View <ExternalLink className="size-3" aria-hidden />
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  <DocumentUpload bookingId={booking.id} kind={t.key} label={DOCUMENT_LABELS[t.key]} hasFile={Boolean(doc(t.key))} />
+                </div>
+              )}
+              {t.key === "pickup_photos" && !t.done && t.available && (
+                <Link href={pickupCheckHref} className={`${btnPrimary} text-sm`}>Take pickup photos</Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 flex items-start gap-2 text-xs text-gray-500"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />Documents are private: only you and your host can open them, through links that expire after ten minutes.</p>
+    </section>
+  );
+}
+
+/** What happens at pickup and at return. */
+export function AtPickup({ booking, prep, freeCancelUntil }: { booking: BookingRow; prep: PickupPrep; freeCancelUntil: string | null }) {
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  const steps = [
+    `Arrive at ${v.locationLabel} at ${formatDateTime(booking.pickup_at, v.timeZone)}.`,
+    "Show your host the driver's license you uploaded. Only you may drive.",
+    "Walk around the car together and take the pickup photos in Carrus (exterior, fuel gauge, interior). Anything not in your photos can be charged to you.",
+    "Check the tank is full and note the mileage, then get the keys.",
+  ];
+  const returning = [
+    `Bring the car back to the same place by ${formatDateTime(booking.return_at, v.timeZone)}.`,
+    "Refuel to the same level (full) and take your belongings.",
+    "Hand back the keys. Late returns can be charged at the hourly rate.",
+  ];
+  return (
+    <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="at-pickup-heading" data-testid="at-pickup">
+      <h2 id="at-pickup-heading" className="text-2xl">At pickup</h2>
+      <ol className="mt-4 space-y-3">
+        {steps.map((s, i) => (
+          <li key={i} className="flex gap-3 text-sm text-gray-700">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-contrast">{i + 1}</span>
+            <span className="pt-0.5">{s}</span>
+          </li>
+        ))}
+      </ol>
+      <details className="mt-5 rounded-2xl border hairline">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-gray-900">When you return</summary>
+        <ul className="list-disc space-y-1.5 border-t hairline px-8 py-3 text-sm text-gray-700">{returning.map((s) => <li key={s}>{s}</li>)}</ul>
+      </details>
+      <div className="mt-5 grid gap-3 text-sm text-gray-700 sm:grid-cols-2">
+        <p className="flex gap-2 rounded-2xl bg-gray-50 p-3"><Fuel className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />Full to full: you get it full and return it full.</p>
+        <p className="flex gap-2 rounded-2xl bg-gray-50 p-3">
+          <CalendarClock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+          {freeCancelUntil ? `Free cancellation until ${freeCancelUntil}.` : "Cancelling now keeps one day's rate."}
+        </p>
+      </div>
+      {!prep.host?.verified && <p className="mt-3 text-xs text-gray-500">This host is not verified yet.</p>}
+      <p className="mt-4 text-xs text-gray-500">In an emergency call 911. Then tell your host.</p>
+    </section>
+  );
+}

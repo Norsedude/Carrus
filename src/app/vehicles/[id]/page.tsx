@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Cog, MapPin, Palette, ShieldCheck, Tag, UserRound, Users } from "lucide-react";
 import { startBookingAction } from "@/app/actions/booking";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
+import { TripPlanner } from "@/components/trip-planner";
+import { RATES_AS_OF, nearestMetro } from "@/lib/regional-rates";
 import { VehicleImage } from "@/components/brand";
 import { CompareToggle } from "@/components/compare";
 import { CANCELLATION_TEXT, PriceBreakdownView } from "@/components/price";
@@ -14,6 +16,7 @@ import { formatCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, utcToZonedLocal } from "@/lib/time";
 import { buildCalendar } from "@/server/vehicles/calendar";
+import { ensureLocation } from "@/server/search/geocode";
 import { distanceMiles, resolveLocation } from "@/server/search/location";
 import { validateDates, type RawParams } from "@/server/search/validator";
 import { availableVehicleIds, getVehicleRow, primaryPhoto, toListing } from "@/server/vehicles/repository";
@@ -32,7 +35,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const pickup = one(raw.pickup);
   const ret = one(raw.return);
   const locationText = one(raw.location);
-  const origin = locationText ? resolveLocation(locationText) : null;
+  const origin = locationText ? ((await ensureLocation(locationText)) ?? resolveLocation(locationText)) : null;
   const hasDates = Boolean(pickup || ret);
   const dates = hasDates ? validateDates(pickup, ret, row.time_zone, getNow()) : null;
   const listing = dates?.ok ? toListing(row, dates.pickupAt, dates.returnAt) : null;
@@ -158,6 +161,24 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <h2 id="calendar-heading" className="mb-4 text-2xl text-gray-900">Availability</h2>
             <AvailabilityCalendar months={months} selected={tripDays} />
           </section>
+
+          {listing && (
+            <section className={`${cardCls} p-6`} aria-labelledby="estimate-heading">
+              <h2 id="estimate-heading" className="text-2xl text-gray-900">Estimate your trip</h2>
+              <p className="mb-5 mt-1 text-sm text-gray-600">Add where you plan to drive to see miles, time and fuel cost on top of the rental.</p>
+              <TripPlanner
+                storageKey={`vehicle-${row.id}`}
+                start={{ label: row.location_label, lat: row.latitude, lng: row.longitude }}
+                vehicle={{ make: row.make, model: row.model, vehicleType: row.vehicle_type, transmission: row.transmission }}
+                days={listing.price.billableDays}
+                rentalTotalCents={listing.price.totalCents}
+                rates={(() => {
+                  const m = nearestMetro({ lat: row.latitude, lng: row.longitude });
+                  return { metro: m.name, gas: m.gas, homeKwh: m.homeKwh, fastKwh: m.fastKwh, asOf: RATES_AS_OF };
+                })()}
+              />
+            </section>
+          )}
 
           <section className={`${cardCls} p-6`} aria-labelledby="where-heading">
             <h2 id="where-heading" className="text-2xl text-gray-900">Pickup and return location</h2>
