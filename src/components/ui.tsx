@@ -108,15 +108,19 @@ export function PageShell({
   eyebrow,
   children,
   narrow,
+  wide,
 }: {
   title: string;
   intro?: ReactNode;
   eyebrow?: string;
   children: ReactNode;
   narrow?: boolean;
+  /** Use the full screen width, matching the header (admin tools). */
+  wide?: boolean;
 }) {
+  const width = narrow ? "max-w-xl" : wide ? "max-w-[2400px] lg:px-8" : "max-w-6xl";
   return (
-    <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-10 sm:px-6 sm:py-14 ${narrow ? "max-w-xl" : "max-w-6xl"}`}>
+    <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-10 sm:px-6 sm:py-14 ${width}`}>
       {eyebrow && <p className={`${eyebrowCls} mb-4`}>{eyebrow}</p>}
       <h1 className="text-4xl text-gray-900 sm:text-5xl">{title}</h1>
       {intro && <p className="mt-3 max-w-3xl text-[1.05rem] leading-relaxed text-gray-600">{intro}</p>}

@@ -9,7 +9,7 @@ export async function requireVerifiedPartner(returnTo: string) {
   const db = await createClient();
   const { data: partner } = await db
     .from("partners")
-    .select("id, display_name, kind, verification_status")
+    .select("id, display_name, kind, verification_status, created_at")
     .eq("owner_user_id", user.id)
     .maybeSingle();
   if (!partner || partner.verification_status !== "verified") redirect("/join-the-fleet");

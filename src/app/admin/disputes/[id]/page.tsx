@@ -30,12 +30,14 @@ export default async function DisputeReviewPage({ params, searchParams }: { para
   const { data: b } = await db.from("bookings").select("*").eq("id", row.booking_id).maybeSingle();
   if (!b) notFound();
   const admin = createAdminClient();
-  const [disputes, charges, inspections, decider] = await Promise.all([
+  const [disputes, charges, inspections, decider, customer] = await Promise.all([
     getDisputes(db, b.id),
     getCharges(db, b.id),
     getInspections(db, admin, b.id),
     row.decided_by ? admin.auth.admin.getUserById(row.decided_by) : Promise.resolve(null),
+    admin.auth.admin.getUserById(b.customer_id),
   ]);
+  const customerEmail = customer.data.user?.email;
   const d = disputes.find((x) => x.id === id);
   if (!d) notFound();
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
@@ -43,9 +45,12 @@ export default async function DisputeReviewPage({ params, searchParams }: { para
   const chargeLabel = `${KIND_LABEL[d.chargeKind]} of ${formatCents(d.amountCents)}`;
 
   return (
-    <PageShell title={`Dispute #${d.reference}`} eyebrow={`Reservation ${b.reference} · ${v.year} ${v.make} ${v.model}`}>
-      <p className="mb-4 text-sm"><Link href="/admin/disputes" className={linkCls}>All disputes</Link></p>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <PageShell wide title={`Dispute #${d.reference}`} eyebrow={`Reservation ${b.reference} · ${v.year} ${v.make} ${v.model}`}>
+      <p className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Link href="/admin/disputes" className={linkCls}>All disputes</Link>
+        <Link href={`/admin/reservations/${b.id}`} className={linkCls}>Reservation {b.reference}</Link>
+      </p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
         <div className="min-w-0 space-y-5">
           {resolved === "1" && d.status === "resolved" && <Notice tone="success">Decision saved. The customer and the partner were notified.</Notice>}
           <section className={`${cardCls} space-y-2 p-5 text-sm text-gray-700`} aria-labelledby="claim-heading">
@@ -88,12 +93,19 @@ export default async function DisputeReviewPage({ params, searchParams }: { para
               audience="partner"
             />
           )}
-          {inspections.map((inspection) => (
-            <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={tz} />
-          ))}
+          <div className="grid gap-5 2xl:grid-cols-2">
+            {inspections.map((inspection) => (
+              <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={tz} />
+            ))}
+          </div>
         </div>
-        <aside className={`${cardCls} h-fit p-5`}>
-          <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
+        <aside className={`${cardCls} h-fit min-w-0 p-5 lg:sticky lg:top-28`}>
+          <TripSummary compact vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
+          <dl className="mt-5 space-y-1 border-t hairline pt-4 text-[0.95rem] text-gray-600">
+            <div><dt className="inline text-gray-500">Customer: </dt><dd className="inline break-words text-gray-900">{b.contact_name || "Not given"}{customerEmail ? ` · ${customerEmail}` : ""}</dd></div>
+            {b.contact_phone && <div><dt className="inline text-gray-500">Phone: </dt><dd className="inline text-gray-900">{b.contact_phone}</dd></div>}
+            <div><dt className="inline text-gray-500">Rental total: </dt><dd className="inline text-gray-900">{formatCents(b.total_cents)}</dd></div>
+          </dl>
         </aside>
       </div>
     </PageShell>

@@ -17,8 +17,11 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (error || !data.user) return null;
   const [{ data: roles }, { data: profile }] = await Promise.all([
     supabase.from("user_roles").select("role").eq("user_id", data.user.id),
-    supabase.from("profiles").select("display_name, avatar_url").eq("id", data.user.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, avatar_url, account_status").eq("id", data.user.id).maybeSingle(),
   ]);
+  // An administrator suspended this account: treat it as signed out everywhere,
+  // even before Supabase's sign-in ban stops its token from refreshing.
+  if (profile?.account_status === "suspended") return null;
   return {
     id: data.user.id,
     email: data.user.email ?? "",

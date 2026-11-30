@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, Cog, MapPin, Palette, ShieldCheck, Tag, UserRound, Users } from "lucide-react";
+import { ArrowLeft, Building2, Cog, LayoutDashboard, MapPin, Palette, Pencil, ShieldCheck, Tag, UserRound, Users } from "lucide-react";
 import { startBookingAction } from "@/app/actions/booking";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { TripPlanner } from "@/components/trip-planner";
 import { RATES_AS_OF, nearestMetro } from "@/lib/regional-rates";
 import { VehicleImage } from "@/components/brand";
 import { CompareToggle } from "@/components/compare";
+import { ShareButton } from "@/components/share-button";
+import { getSessionUser } from "@/lib/auth/session";
 import { CANCELLATION_TEXT, PriceBreakdownView } from "@/components/price";
-import { Badge, Field, Notice, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
+import { Badge, Field, Notice, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { vehicleName } from "@/components/vehicle-card";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
@@ -31,6 +33,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const db = await createClient();
   const row = await getVehicleRow(db, id); // RLS: published + verified, or the owner/admin
   if (!row) notFound();
+  // The partner who listed this car sees it as renters do, but manages it instead of booking it.
+  const user = await getSessionUser();
+  const isOwner = user ? (await db.from("partners").select("owner_user_id").eq("id", row.partner_id).maybeSingle()).data?.owner_user_id === user.id : false;
 
   const pickup = one(raw.pickup);
   const ret = one(raw.return);
@@ -81,9 +86,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           </Link>
         </p>
       )}
-      <h1 className="text-4xl text-gray-900 sm:text-5xl">
-        {row.make} {row.model}
-      </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-4xl text-gray-900 sm:text-5xl">
+          {row.make} {row.model}
+        </h1>
+        {row.lifecycle_status === "published" && <ShareButton path={`/vehicles/${row.id}`} title={`${row.year} ${row.make} ${row.model} on Carrus`} />}
+      </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.95rem] text-gray-500">
         <span>{row.year}</span>
         <span className="inline-flex items-center gap-1.5">
@@ -194,6 +202,19 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         </div>
 
         <aside className={`${cardCls} h-fit space-y-5 p-6 lg:sticky lg:top-24`}>
+          {isOwner ? (
+            <div className="space-y-4" data-testid="owner-panel">
+              <p className="font-display text-4xl font-semibold tabular-nums text-gray-900">{formatCents(row.daily_rate_cents)}/day</p>
+              <div className="rounded-xl bg-accent-soft p-4 text-sm text-gray-700">
+                <p className="flex items-center gap-2 font-medium text-gray-900">This is your listing <StateBadge state={row.lifecycle_status} /></p>
+                <p className="mt-1">This is how renters see it. Booking is turned off for you because you are the host.</p>
+              </div>
+              <Link href={`/partner/vehicles/${row.id}/edit`} className={`${btnPrimary} w-full`}><Pencil className="size-4" aria-hidden /> Edit listing</Link>
+              <Link href="/partner" className={`${btnSecondary} w-full`}><LayoutDashboard className="size-4" aria-hidden /> Partner dashboard</Link>
+              {row.lifecycle_status === "published" && <ShareButton path={`/vehicles/${row.id}`} title={`${row.year} ${row.make} ${row.model} on Carrus`} className="w-full" />}
+            </div>
+          ) : (
+          <>
           {listing ? (
             <div className="border-b border-gray-200 pb-5">
               <p className="font-display text-4xl font-semibold tabular-nums text-gray-900">
@@ -246,6 +267,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               )}
               {isPublic && <CompareToggle id={row.id} name={`${row.make} ${row.model}`} pickup={pickup} ret={ret} location={locationText} summary />}
             </div>
+          )}
+          </>
           )}
         </aside>
       </div>

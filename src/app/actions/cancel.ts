@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export async function cancelBookingAction(form: FormData) {
   const bookingId = text(form, "bookingId");
   const back = text(form, "back");
-  const backPath = /^\/(trips|bookings|partner\/reservations)\/[0-9a-f-]{36}(\/confirmation)?$/i.test(back) ? back : "/trips";
+  const backPath = /^\/(trips|bookings|partner\/reservations|admin\/reservations)\/[0-9a-f-]{36}(\/confirmation)?$/i.test(back) ? back : "/trips";
   if (!UUID.test(bookingId)) redirect(backPath);
   // A form that needs another try reopens the panel and scrolls back to it.
   const withResult = (r: string) => `${backPath}?cancel=${r}${r === "confirm" || r === "reason" ? "#cancel" : ""}`;
@@ -32,7 +32,10 @@ export async function cancelBookingAction(form: FormData) {
   let role: CancelRole | null = null;
   let actor: string | null = null;
   const requested = text(form, "as");
-  if (user && requested === "partner") {
+  if (user && requested === "admin" && user.roles.includes("admin")) {
+    role = "admin";
+    actor = user.id;
+  } else if (user && requested === "partner") {
     const { data: partner } = await admin.from("partners").select("owner_user_id").eq("id", booking.partner_id).maybeSingle();
     if (partner?.owner_user_id === user.id) role = "partner";
     else if (user.roles.includes("admin")) role = "admin";

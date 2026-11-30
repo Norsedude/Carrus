@@ -92,7 +92,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
             </Link>
           )}
           <Link
-            href="/join-the-fleet"
+            href={isPartner ? "/partner" : "/join-the-fleet"}
             className="hidden items-center gap-2 rounded-full border border-gray-900 px-4 py-2 text-[0.9rem] font-medium text-gray-900 hover:bg-brand hover:text-brand-contrast focus-visible:outline-2 focus-visible:outline-offset-2 min-[460px]:inline-flex"
           >
             <CarFront className="size-4" aria-hidden />

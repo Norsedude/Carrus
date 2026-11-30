@@ -5,6 +5,14 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-11-30
 
+### Admin oversight and partner tools (2026-11-30)
+
+Migrations `20261204000001_admin_oversight.sql`, `20261204000002_vehicle_documents.sql`.
+- **Admin area (HLR-A-01 to A-03, D-057, D-058):** section tabs on every admin page, full screen width. Overview (stat tiles, both review queues, recent activity), Disputes (reasons shown; review page fixed so the trip card no longer overflows), Partners (suspend or reinstate), Listings (pause, republish, archive), Reservations (every booking, detail page with payments and an admin cancel with full refund), Accounts (suspend or reactivate, grant or remove the admin role; never your own), Support (open, answered, closed), Reports (booking value, fees, refunds, per-partner payouts, CSV download), Audit log (filter and pages). Every change goes through an admin-checked database function that writes the audit log and notifies the person affected. A suspended account is signed out on its next request and banned from signing in.
+- **Demo review data:** Administration → Generate demo data adds fictional `review.*@carrus.demo` people: 6 partner applications, 4 verified hosts with 9 listings to review, and 7 disputes filed through `file_dispute` on trips returned 1–6 days ago. Remove demo data deletes them again. Only where demo accounts are on.
+- **Partners:** "List your car" opens the dashboard for verified partners. Dashboard: tasks that need attention, fleet cards with Edit, View listing and Share, a two-week pickup and return schedule, reservations split upcoming and past, first-listing steps, and a partner handbook (fees, checks, disputes, cancellations, support). The listing editor puts photos and documents (registration, insurance; private bucket, admins see them) first and shows a live preview of the public page at the bottom. Owners see their own listing with an owner panel instead of checkout. Listing review outcomes now reach the partner's inbox with the reason.
+- **Checks:** typecheck, lint, 145 unit tests and production build pass; all 16 migrations applied in order in an in-memory Postgres with 27 checks of the admin functions. Signed-in pages were not checked in a browser (no local Supabase running).
+
 ### F8 disputes (2026-11-30, branch `feat/f8-disputes`)
 
 Migration `20261203000001_disputes.sql`.

@@ -67,7 +67,9 @@ const MAX_WINDOWS = 12;
 type Intent = (typeof INTENTS)[number];
 
 /** Create or edit a listing as its owner. RLS and the listing trigger enforce ownership and review rules. */
-export async function saveVehicleAction(_prev: FormState, form: FormData): Promise<FormState> {
+export type VehicleFormState = FormState & { vehicleId?: string; intent?: string };
+
+export async function saveVehicleAction(_prev: VehicleFormState, form: FormData): Promise<VehicleFormState> {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/partner");
   const supabase = await createClient();
@@ -165,7 +167,8 @@ export async function saveVehicleAction(_prev: FormState, form: FormData): Promi
     let status = current.lifecycle_status;
     if (intent === "submit" && (status === "draft" || status === "paused") && !current.approved_at) status = "pending_review";
     if (intent === "pause" && status === "published") status = "paused";
-    if (intent === "resume" && status === "paused" && current.approved_at) status = "published";
+    if (intent === "resume" && (status === "paused" || status === "archived") && current.approved_at) status = "published";
+    if (intent === "submit" && status === "archived" && !current.approved_at) status = "pending_review";
     if (intent === "archive") status = "archived";
     const { data, error } = await supabase.from("vehicles").update({ ...fields, lifecycle_status: status }).eq("id", id).select("id");
     if (error || !data?.length) return { tone: "error", message: "We could not save this listing. Try again.", fieldErrors: {}, values };
@@ -179,8 +182,14 @@ export async function saveVehicleAction(_prev: FormState, form: FormData): Promi
   if (windowError) return { tone: "error", message: "The listing was saved, but its availability could not be saved. Try again.", fieldErrors: {}, values };
 
   revalidatePath("/partner");
+  revalidatePath(`/vehicles/${id}`);
+  // The listing editor uploads queued photos and documents next, then moves on itself.
+  if (form.get("stay") === "1") return { tone: "success", message: "Saved.", fieldErrors: {}, values, vehicleId: id, intent };
   redirect(`/partner?saved=${intent}`);
 }
+
+/** Review forms live on the admin overview and on the Partners and Listings pages. */
+const adminBack = (form: FormData) => (["/admin/partners", "/admin/listings"].includes(text(form, "back")) ? text(form, "back") : "/admin");
 
 export async function reviewPartnerAction(form: FormData) {
   const supabase = await createClient();
@@ -190,8 +199,8 @@ export async function reviewPartnerAction(form: FormData) {
     _approve: text(form, "decision") === "approve",
     _reason: text(form, "reason"),
   });
-  revalidatePath("/admin");
-  redirect(`/admin?result=${error ? "error" : "partner"}${error ? `&detail=${encodeURIComponent(error.message)}` : ""}`);
+  revalidatePath("/admin", "layout");
+  redirect(`${adminBack(form)}?result=${error ? "error" : "partner"}${error ? `&detail=${encodeURIComponent(error.message)}` : ""}`);
 }
 
 export async function reviewListingAction(form: FormData) {
@@ -201,6 +210,6 @@ export async function reviewListingAction(form: FormData) {
     _approve: text(form, "decision") === "approve",
     _reason: text(form, "reason"),
   });
-  revalidatePath("/admin");
-  redirect(`/admin?result=${error ? "error" : "listing"}${error ? `&detail=${encodeURIComponent(error.message)}` : ""}`);
+  revalidatePath("/admin", "layout");
+  redirect(`${adminBack(form)}?result=${error ? "error" : "listing"}${error ? `&detail=${encodeURIComponent(error.message)}` : ""}`);
 }

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireVerifiedPartner } from "@/lib/auth/partner";
 import { createAdminClient } from "@/lib/supabase/server";
+import { MAX_VEHICLE_DOCS, MAX_VEHICLE_DOC_BYTES, VEHICLE_DOCS_BUCKET, VEHICLE_DOC_KINDS, checkVehicleDocument } from "@/server/vehicles/documents";
 import { MAX_PHOTOS_PER_LISTING, PHOTO_BUCKET, checkPhoto } from "@/server/vehicles/photos";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -15,10 +16,10 @@ export type PhotoState = { message?: string; tone?: "error" | "success" };
 /** Ownership is checked with the partner's own (RLS) client before any storage write. */
 async function ownedVehicle(vehicleId: string) {
   if (!UUID.test(vehicleId)) redirect("/partner");
-  const { partner, db } = await requireVerifiedPartner(`/partner/vehicles/${vehicleId}/edit`);
+  const { partner, db, user } = await requireVerifiedPartner(`/partner/vehicles/${vehicleId}/edit`);
   const { data: vehicle } = await db.from("vehicles").select("id").eq("id", vehicleId).eq("partner_id", partner.id).maybeSingle();
   if (!vehicle) redirect("/partner");
-  return { db, vehicleId: vehicle.id };
+  return { db, vehicleId: vehicle.id, user };
 }
 
 export async function uploadPhotosAction(_prev: PhotoState, form: FormData): Promise<PhotoState> {
@@ -95,4 +96,47 @@ export async function makePrimaryPhotoAction(form: FormData) {
   revalidatePath(`/partner/vehicles/${vehicleId}/edit`);
   revalidatePath(`/vehicles/${vehicleId}`);
   redirect(`/partner/vehicles/${vehicleId}/edit#photos`);
+}
+
+/** Registration, insurance or other paperwork for the administrator who reviews the listing. */
+export async function uploadVehicleDocumentAction(_prev: PhotoState, form: FormData): Promise<PhotoState> {
+  const { db, vehicleId, user } = await ownedVehicle(text(form, "vehicleId"));
+  const kind = text(form, "kind");
+  if (!(VEHICLE_DOC_KINDS as readonly string[]).includes(kind)) return { tone: "error", message: "Choose what the document is." };
+  const file = form.get("document");
+  if (!(file instanceof File) || file.size === 0) return { tone: "error", message: "Choose a file to upload." };
+  if (file.size > MAX_VEHICLE_DOC_BYTES) return { tone: "error", message: `${file.name} is larger than 4 MB. Upload a smaller scan or photo.` };
+  const { count } = await db.from("vehicle_documents").select("id", { count: "exact", head: true }).eq("vehicle_id", vehicleId);
+  if ((count ?? 0) >= MAX_VEHICLE_DOCS) return { tone: "error", message: `A listing can have up to ${MAX_VEHICLE_DOCS} documents. Remove one first.` };
+  const checked = checkVehicleDocument(new Uint8Array(await file.arrayBuffer()));
+  if (!checked) return { tone: "error", message: `${file.name} is not a PDF, JPG, PNG or WebP file.` };
+
+  const admin = createAdminClient();
+  const path = `${vehicleId}/${kind}-${randomUUID()}.${checked.ext}`;
+  const { error } = await admin.storage.from(VEHICLE_DOCS_BUCKET).upload(path, checked.bytes, { contentType: checked.mime, upsert: false });
+  if (error) return { tone: "error", message: "The document could not be stored. Try again." };
+  const { error: rowError } = await admin.from("vehicle_documents").insert({
+    vehicle_id: vehicleId, kind, file_name: (file.name || `${kind}.${checked.ext}`).slice(0, 120), storage_path: path,
+    content_type: checked.mime, size_bytes: checked.bytes.length, uploaded_by: user.id,
+  });
+  if (rowError) {
+    await admin.storage.from(VEHICLE_DOCS_BUCKET).remove([path]);
+    return { tone: "error", message: "The document could not be saved. Try again." };
+  }
+  revalidatePath(`/partner/vehicles/${vehicleId}/edit`);
+  return { tone: "success", message: "Document added." };
+}
+
+export async function deleteVehicleDocumentAction(form: FormData) {
+  const { db, vehicleId } = await ownedVehicle(text(form, "vehicleId"));
+  const documentId = text(form, "documentId");
+  // Read through the partner's own client (RLS) so only their documents match.
+  const { data: doc } = UUID.test(documentId) ? await db.from("vehicle_documents").select("id, storage_path").eq("id", documentId).eq("vehicle_id", vehicleId).maybeSingle() : { data: null };
+  if (doc) {
+    const admin = createAdminClient();
+    await admin.from("vehicle_documents").delete().eq("id", doc.id);
+    await admin.storage.from(VEHICLE_DOCS_BUCKET).remove([doc.storage_path]);
+  }
+  revalidatePath(`/partner/vehicles/${vehicleId}/edit`);
+  redirect(`/partner/vehicles/${vehicleId}/edit#media`);
 }

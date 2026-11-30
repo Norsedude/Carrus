@@ -497,6 +497,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"vehicle_documents": {
+                  Row: {
+                    "content_type": string,"file_name": string,"id": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at": string,"uploaded_by": string,"vehicle_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content_type": string,"file_name": string,"id"?: string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at"?: string,"uploaded_by": string,"vehicle_id": string
+                  }
+                  Update: {
+                    "content_type"?: string,"file_name"?: string,"id"?: string,"kind"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_at"?: string,"uploaded_by"?: string,"vehicle_id"?: string
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "vehicle_documents_vehicle_id_fkey"
+                      columns: ["vehicle_id"]
+                      isOneToOne: false
+                      referencedRelation: "vehicles"
+                      referencedColumns: ["id"]
+                    }
+                  ]
                 },"vehicle_photos": {
                   Row: {
                     "id": string,"is_primary": boolean,"position": number,"storage_path": string,"vehicle_id": string
@@ -555,7 +575,22 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "available_vehicle_ids":
+            "admin_set_account_status":
+{ Args: { "_reason"?: string,"_status": string,"_user": string }; Returns: undefined
+                           },
+"admin_set_admin_role":
+{ Args: { "_grant": boolean,"_user": string }; Returns: undefined
+                           },
+"admin_set_listing_status":
+{ Args: { "_reason"?: string,"_status": string,"_vehicle": string }; Returns: undefined
+                           },
+"admin_set_partner_status":
+{ Args: { "_partner": string,"_reason"?: string,"_status": string }; Returns: undefined
+                           },
+"admin_set_support_status":
+{ Args: { "_request": string,"_status": string }; Returns: undefined
+                           },
+"available_vehicle_ids":
 { Args: { "_pickup": string,"_return": string }; Returns: string[]
                            },
 "begin_booking":

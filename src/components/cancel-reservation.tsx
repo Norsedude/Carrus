@@ -39,7 +39,7 @@ export function CancelReservation({
   back?: string;
   preview: CancelPreview;
   timeZone: string;
-  as?: "customer" | "partner";
+  as?: "customer" | "partner" | "admin";
   open?: boolean;
 }) {
   if (!preview.allowed) return null;
@@ -64,7 +64,7 @@ export function CancelReservation({
             <input type="hidden" name="as" value={as} />
           </>
         )}
-        {as === "partner" ? (
+        {as === "partner" || as === "admin" ? (
           <p className="text-gray-700">The customer is refunded in full and notified. Please tell them why.</p>
         ) : preview.free ? (
           <p className="text-gray-700" data-testid="cancel-preview">
@@ -78,8 +78,8 @@ export function CancelReservation({
           </p>
         )}
         <label htmlFor={`reason-${id}`} className="block text-gray-700">
-          Reason {as === "partner" ? "(required)" : "(optional)"}
-          <input id={`reason-${id}`} name="reason" maxLength={300} required={as === "partner"} className={`${inputCls} mt-1`} />
+          Reason {as === "customer" ? "(optional)" : "(required)"}
+          <input id={`reason-${id}`} name="reason" maxLength={300} required={as !== "customer"} className={`${inputCls} mt-1`} />
         </label>
         <label className="flex items-start gap-2 text-gray-800">
           <input type="checkbox" name="confirm" className="mt-0.5 size-4" />
