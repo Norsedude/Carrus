@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrepareVehicleForm } from "@/components/inspection-forms";
 import { InspectionRecord } from "@/components/inspection-record";
+import { ReturnSummary } from "@/components/return-summary";
 import { PriceBreakdownView } from "@/components/price";
 import { TripSummary } from "@/components/trip-summary";
 import { respondToRequestAction } from "@/app/actions/requests";
@@ -14,7 +15,7 @@ import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls, input
 import { requireVerifiedPartner } from "@/lib/auth/partner";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
-import { getInspections } from "@/server/inspections/service";
+import { getCharges, getInspections } from "@/server/inspections/service";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import { expirePendingRequests } from "@/server/booking/requests";
@@ -30,9 +31,9 @@ const RESULTS: Record<string, { tone: "success" | "warning" | "error"; text: str
 
 export const metadata: Metadata = { title: "Reservation" };
 
-export default async function PartnerReservationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; cancel?: string }> }) {
+export default async function PartnerReservationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; cancel?: string; returned?: string }> }) {
   const { id } = await params;
-  const { result, cancel } = await searchParams;
+  const { result, cancel, returned } = await searchParams;
   await expirePendingRequests();
   const { partner, db } = await requireVerifiedPartner(`/partner/reservations/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -40,7 +41,9 @@ export default async function PartnerReservationPage({ params, searchParams }: {
   if (!b) notFound();
   const vehicle = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const admin = createAdminClient();
-  const [inspections, paperwork] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b)]);
+  const [inspections, paperwork, charges] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b), getCharges(db, b.id)]);
+  const pickupRecord = inspections.find((i) => i.stage === "pickup");
+  const returnRecord = inspections.find((i) => i.stage === "return");
 
   return (
     <PageShell title={`Reservation ${b.reference}`}>
@@ -133,6 +136,29 @@ export default async function PartnerReservationPage({ params, searchParams }: {
               Marked ready on {formatDateTime(b.ready_at, vehicle.timeZone)}.
               {b.state === "ready_for_pickup" && " The customer completes the pickup condition check when they collect the vehicle."}
             </Notice>
+          )}
+          {returned === "1" && b.state === "completed" && (
+            <Notice tone="success">
+              <span data-testid="return-result">Return inspection saved. {charges.length > 0 ? "Fees were applied and the customer was notified." : "No additional charges. The customer was notified."}</span>
+            </Notice>
+          )}
+          {b.state === "active" && (
+            <section className={`${cardCls} space-y-3 p-5`} aria-labelledby="return-heading">
+              <h2 id="return-heading" className="text-xl">Vehicle returned?</h2>
+              <p className="text-sm text-gray-600">Record its condition with three photos. Fuel and cleaning fees are worked out from the customer&apos;s pickup record.</p>
+              <Link href={`/partner/reservations/${b.id}/return`} className={btnPrimary}>Start return inspection</Link>
+            </section>
+          )}
+          {b.state === "completed" && returnRecord && (
+            <ReturnSummary
+              rentalTotalCents={b.total_cents}
+              returnedAt={b.returned_at}
+              charges={charges}
+              pickup={pickupRecord}
+              returned={returnRecord}
+              timeZone={vehicle.timeZone}
+              audience="partner"
+            />
           )}
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={vehicle.timeZone} />

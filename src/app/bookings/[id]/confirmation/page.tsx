@@ -8,6 +8,8 @@ import { PriceBreakdownView } from "@/components/price";
 import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
 import { TripWeather } from "@/components/trip-weather";
+import { InspectionRecord } from "@/components/inspection-record";
+import { ReturnSummary } from "@/components/return-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
@@ -20,6 +22,7 @@ import { previewCancellation } from "@/server/booking/cancellation";
 import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { tripMessages } from "@/server/inbox";
+import { getCharges, getInspections } from "@/server/inspections/service";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
@@ -44,16 +47,21 @@ export default async function ConfirmationPage({ params, searchParams }: { param
   const { booking, viewer } = access;
   const guest = viewer === "guest";
   const admin = createAdminClient();
-  const [{ data: payments }, prep, messages] = await Promise.all([
-    admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id),
+  // Guests have no session, so the booking was already authorized above by
+  // getCustomerAccess; the privileged client reads its records.
+  const [{ data: payments }, prep, messages, inspections, charges] = await Promise.all([
+    admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id).order("created_at"),
     loadPickupPrep(admin, booking),
     tripMessages(admin, { bookingId: booking.id }, booking.customer_id),
+    getInspections(admin, admin, booking.id),
+    getCharges(admin, booking.id),
   ]);
+  const returnRecord = inspections.find((i) => i.stage === "return");
   const paid = payments?.find((p) => p.state === "succeeded");
   const refunded = payments?.find((p) => p.state === "refunded");
   const state = booking.state;
   const title =
-    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : state === "cancelled" ? "This reservation was cancelled" : "Your reservation is confirmed";
+    state === "pending_partner" ? "Request sent to the host" : state === "declined" ? "The host declined this request" : state === "expired" ? "This request expired" : state === "cancelled" ? "This reservation was cancelled" : state === "completed" ? "Your trip is complete" : "Your reservation is confirmed";
   const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
   const tz = v.timeZone;
   const now = getNow();
@@ -87,7 +95,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
             {refunded ? ` and the simulated payment of ${formatCents(refunded.amount_cents)} was refunded.` : "."}
           </Notice>
         )}
-        {live && (
+        {live && state !== "completed" && (
           <Notice tone="success" title={`Reservation ${booking.reference}`}>
             <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
             This exact vehicle is reserved for you. Keep this reference for pickup.
@@ -99,6 +107,23 @@ export default async function ConfirmationPage({ params, searchParams }: { param
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0 space-y-5">
             {isPrepState(state) && <ReservationCompletion missing={DOCUMENT_KINDS.filter((k) => !prep.documents.some((d) => d.kind === k))} />}
+            {state === "completed" && returnRecord && (
+              <>
+                <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
+                <ReturnSummary
+                  rentalTotalCents={booking.total_cents}
+                  returnedAt={booking.returned_at}
+                  charges={charges}
+                  pickup={inspections.find((i) => i.stage === "pickup")}
+                  returned={returnRecord}
+                  timeZone={tz}
+                  audience="customer"
+                />
+                {inspections.map((inspection) => (
+                  <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={tz} />
+                ))}
+              </>
+            )}
             <CarAndHost booking={booking} prep={prep} />
             <GetReady booking={booking} prep={prep} pickupCheckHref={`/trips/${booking.id}/pickup-check`} freeCancelUntil={freeCancelUntil} docScope={guest ? "booking" : "profile"} />
             {(live || state === "pending_partner") && <PickupDetails booking={booking} prep={prep} />}

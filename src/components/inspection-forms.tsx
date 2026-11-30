@@ -2,10 +2,13 @@
 
 import { useActionState, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import type { FormState } from "@/app/actions/auth";
-import { markReadyAction, pickupCheckAction } from "@/app/actions/inspection";
+import { markReadyAction, pickupCheckAction, returnInspectionAction } from "@/app/actions/inspection";
 import { Notice, btnPrimary, inputCls } from "@/components/ui";
 import { downscaleAll } from "@/lib/client-image";
+import { formatCents } from "@/lib/money";
+import { returnFees } from "@/server/inspections/fees";
 import {
+  type ConditionValues,
   CATEGORY_FIELD_LABELS,
   CLEANLINESS,
   EXTERIOR_DAMAGE,
@@ -80,8 +83,27 @@ function ChoiceField({
   );
 }
 
+/** TC-PC02 to TC-PC04: the customer's pickup condition check. */
+export function PickupCheckForm({ bookingId }: { bookingId: string }) {
+  return (
+    <ConditionCheckForm
+      bookingId={bookingId}
+      action={pickupCheckAction}
+      acknowledgeLabel="I confirm this record matches the vehicle at pickup. It cannot be changed after it is saved."
+    />
+  );
+}
+
 /**
- * TC-PC02 to TC-PC04: the customer's pickup condition check. Each photo is
+ * TC-RA01 to TC-RA04: the partner's return inspection. Shows the fees that
+ * will apply, compared with the customer's pickup record, before submitting.
+ */
+export function ReturnInspectionForm({ bookingId, pickup }: { bookingId: string; pickup: ConditionValues }) {
+  return <ConditionCheckForm bookingId={bookingId} action={returnInspectionAction} pickup={pickup} submitLabel="Submit return inspection" />;
+}
+
+/**
+ * The condition form shared by pickup (F6) and return (F7). Each photo is
  * checked as soon as it is chosen, so a PDF or an oversized file is refused
  * before anything is uploaded; the server checks every file again.
  *
@@ -90,7 +112,21 @@ function ChoiceField({
  * reports a problem, and lets photos be shrunk first so the request fits
  * Vercel's 4.5 MB limit.
  */
-export function PickupCheckForm({ bookingId }: { bookingId: string }) {
+function ConditionCheckForm({
+  bookingId,
+  action,
+  acknowledgeLabel,
+  pickup,
+  submitLabel = "Submit",
+}: {
+  bookingId: string;
+  action: (prev: FormState, form: FormData) => Promise<FormState>;
+  /** Shown as a required checkbox when set (pickup only). */
+  acknowledgeLabel?: string;
+  /** The pickup record, to preview return fees (return only). */
+  pickup?: ConditionValues;
+  submitLabel?: string;
+}) {
   const [state, setState] = useState<FormState>(empty);
   const [pending, startTransition] = useTransition();
   const [choices, setChoices] = useState({ exteriorDamage: "", fuelLevel: "", cleanliness: "" });
@@ -122,7 +158,7 @@ export function PickupCheckForm({ bookingId }: { bookingId: string }) {
     const fd = new FormData();
     fd.set("bookingId", bookingId);
     for (const [k, v] of Object.entries(choices)) fd.set(k, v);
-    if (acknowledged) fd.set("acknowledged", "on");
+    if (acknowledgeLabel && acknowledged) fd.set("acknowledged", "on");
     categories.forEach((c, i) => {
       const blob = shrunk[i];
       const original = files[c] as File;
@@ -131,8 +167,8 @@ export function PickupCheckForm({ bookingId }: { bookingId: string }) {
     });
     setPreparing(false);
     startTransition(async () => {
-      const result = await pickupCheckAction(state, fd);
-      // Success redirects to the trip page; anything returned is a problem to show.
+      const result = await action(state, fd);
+      // Success redirects; anything returned is a problem to show.
       if (result) {
         setState(result);
         setPhotoErrors({}); // show the server's verdict for every photo
@@ -171,21 +207,49 @@ export function PickupCheckForm({ bookingId }: { bookingId: string }) {
           );
         })}
       </fieldset>
-      <div>
-        <label className="flex items-start gap-2 text-sm text-gray-900">
-          <input
-            type="checkbox"
-            name="acknowledged"
-            checked={acknowledged}
-            onChange={(event) => setAcknowledged(event.target.checked)}
-            className="mt-0.5 size-4"
-            aria-describedby={e.acknowledged ? "f-acknowledged-error" : undefined}
-          />
-          I confirm this record matches the vehicle at pickup. It cannot be changed after it is saved.
-        </label>
-        <FieldError id="f-acknowledged-error" message={acknowledged ? undefined : e.acknowledged} />
-      </div>
-      <button type="submit" disabled={busy} className={btnPrimary}>{preparing ? "Preparing photos…" : pending ? "Saving…" : "Submit"}</button>
+      {pickup && <FeePreview pickup={pickup} returned={choices} />}
+      {acknowledgeLabel && (
+        <div>
+          <label className="flex items-start gap-2 text-sm text-gray-900">
+            <input
+              type="checkbox"
+              name="acknowledged"
+              checked={acknowledged}
+              onChange={(event) => setAcknowledged(event.target.checked)}
+              className="mt-0.5 size-4"
+              aria-describedby={e.acknowledged ? "f-acknowledged-error" : undefined}
+            />
+            {acknowledgeLabel}
+          </label>
+          <FieldError id="f-acknowledged-error" message={acknowledged ? undefined : e.acknowledged} />
+        </div>
+      )}
+      <button type="submit" disabled={busy} className={btnPrimary}>{preparing ? "Preparing photos…" : pending ? "Saving…" : submitLabel}</button>
     </form>
+  );
+}
+
+/** Live preview of the return fees from the current selections (the database applies the same rules on submit). */
+function FeePreview({ pickup, returned }: { pickup: ConditionValues; returned: Partial<ConditionValues> }) {
+  const fees = returnFees(pickup, returned);
+  const ready = Boolean(returned.fuelLevel && returned.cleanliness);
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800" aria-live="polite" data-testid="return-fee-preview">
+      <p>
+        At pickup: <span className="font-medium">{pickup.exteriorDamage}</span> damage, fuel{" "}
+        <span className="font-medium">{pickup.fuelLevel}</span>, <span className="font-medium">{pickup.cleanliness}</span>.
+      </p>
+      {!ready ? (
+        <p className="mt-1 text-gray-600">Choose the fuel level and cleanliness to see any fees.</p>
+      ) : fees.totalCents === 0 ? (
+        <p className="mt-1 font-medium">No fees will be charged.</p>
+      ) : (
+        <ul className="mt-1 list-disc pl-5">
+          {fees.fuelCents > 0 && <li>Fuel fee {formatCents(fees.fuelCents)} ({fees.quarters} quarter {fees.quarters === 1 ? "tank" : "tanks"} × $20.00)</li>}
+          {fees.cleaningCents > 0 && <li>Cleaning fee {formatCents(fees.cleaningCents)}</li>}
+        </ul>
+      )}
+      <p className="mt-1 text-gray-600">Damage is recorded and shown to the customer, but not charged automatically.</p>
+    </div>
   );
 }
