@@ -61,7 +61,7 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await expect(page.locator('[data-testid="notification"][data-kind="booking.approved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /Inbox, \d+ unread/ })).toBeVisible();
   await page.getByRole("button", { name: "Mark all as read" }).click();
-  await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(page.getByTestId("inbox-bell")).toHaveAttribute("aria-label", "Inbox");
 });
 
 test("saved searches: save from results, reopen and delete from the account page", async ({ page }) => {

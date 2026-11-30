@@ -12,6 +12,7 @@ import { guestUserId } from "@/server/booking/guest";
 import { createQuote, submitCheckout } from "@/server/booking/service";
 import { SAVED_DEMO_CARD, validateCard, type CardFieldErrors } from "@/server/payments/simulated";
 import { notifyPickupPrep } from "@/server/booking/pickup-prep";
+import { fillProfileGaps } from "@/server/booking/checkout-profile";
 import { validateDates } from "@/server/search/validator";
 import { getVehicleRow } from "@/server/vehicles/repository";
 
@@ -100,6 +101,7 @@ export async function checkoutAction(prev: CheckoutState, form: FormData): Promi
     }
   }
   if (!user && !guestEmailSchema.safeParse(values.guestEmail).success) fieldErrors.guestEmail = "Enter the email for your confirmation";
+  const admin = createAdminClient();
   if (form.get("terms") !== "on") fieldErrors.terms = "Accept the rental terms to continue";
   if (Object.keys(fieldErrors).length > 0) {
     return { idempotencyKey, fieldErrors, values, tone: "error", message: "Fix the highlighted fields. You have not been charged." };
@@ -108,7 +110,6 @@ export async function checkoutAction(prev: CheckoutState, form: FormData): Promi
   if (!user && !(await allowRequest("guestCheckout"))) {
     return { idempotencyKey, fieldErrors: {}, values, tone: "error", message: `${RATE_LIMITED_MESSAGE} You have not been charged.` };
   }
-  const admin = createAdminClient();
   let userId = user?.id;
   if (!userId) {
     try {
@@ -129,6 +130,7 @@ export async function checkoutAction(prev: CheckoutState, form: FormData): Promi
 
   if (outcome.status === "confirmed") {
     if (!user) await grantGuestAccess("booking", outcome.bookingId);
+    if (user) await fillProfileGaps(admin, user.id, values.contactName, values.contactPhone);
     await notifyPickupPrep(admin, outcome.bookingId).catch(() => undefined);
     redirect(`/bookings/${outcome.bookingId}/confirmation`);
   }

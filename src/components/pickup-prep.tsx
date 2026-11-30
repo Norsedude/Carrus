@@ -82,6 +82,29 @@ export function PickupDetails({ booking, prep }: { booking: BookingRow; prep: Pi
   return <PickupPanel pickup={prep.pickup} pickupAt={booking.pickup_at} returnAt={booking.return_at} timeZone={v.timeZone} />;
 }
 
+/**
+ * After booking: the reservation is complete only once the driver's license
+ * and proof of insurance are on file. Shown at the top of every trip page.
+ */
+export function ReservationCompletion({ missing, uploadHref = "#get-ready" }: { missing: readonly DocumentKind[]; uploadHref?: string }) {
+  if (missing.length === 0) {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" data-testid="reservation-complete" role="status">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden />
+        <p><span className="font-semibold">Reservation complete.</span> Your driver&apos;s license and proof of insurance are on file.</p>
+      </div>
+    );
+  }
+  const names = missing.map((k) => DOCUMENT_LABELS[k].toLowerCase()).join(" and ");
+  return (
+    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 sm:p-5" data-testid="reservation-incomplete" data-missing={missing.length} role="status">
+      <p className="text-base font-semibold">Finish your reservation: upload your {names}</p>
+      <p className="mt-1">Your booking and payment went through. The reservation is complete once these are on file; the host checks them and cannot hand over the keys without them.</p>
+      <a href={uploadHref} className={`${btnPrimary} mt-3 text-sm`}>Upload documents</a>
+    </div>
+  );
+}
+
 /** Driver's license and insurance saved on the renter's profile (account page, external-source trips). */
 export function DriverDocuments({ documents, timeZone, orderId, intro }: { documents: RenterDocument[]; timeZone: string; orderId?: string; intro?: string }) {
   const missing = DOCUMENT_KINDS.filter((k) => !documents.some((d) => d.kind === k)).length;
@@ -132,11 +155,14 @@ export function GetReady({
   prep,
   pickupCheckHref,
   freeCancelUntil,
+  docScope = "booking",
 }: {
   booking: BookingRow;
   prep: PickupPrep;
   pickupCheckHref: string;
   freeCancelUntil: string | null;
+  /** "profile": a signed-in renter's uploads go on their profile (count for every booking). Guests: "booking". */
+  docScope?: "booking" | "profile";
 }) {
   if (prep.tasks.length === 0) return null;
   const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
@@ -209,7 +235,7 @@ export function GetReady({
                       )}
                     </p>
                   )}
-                  <DocumentUpload bookingId={booking.id} kind={t.key} label={DOCUMENT_LABELS[t.key]} hasFile={Boolean(doc(t.key))} />
+                  <DocumentUpload bookingId={booking.id} scope={docScope} kind={t.key} label={DOCUMENT_LABELS[t.key]} hasFile={Boolean(doc(t.key))} />
                 </div>
               )}
               {t.key === "pickup_photos" && !t.done && t.available && (

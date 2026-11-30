@@ -84,6 +84,34 @@ export async function loadPaperwork(admin: Db, booking: Pick<BookingRow, "id" | 
   };
 }
 
+/** Documents for an external-source reservation: those attached to it win over the renter's profile ones. */
+export async function loadOrderDocuments(admin: Db, order: { id: string; customer_id: string }): Promise<RenterDocument[]> {
+  const [{ data }, profile] = await Promise.all([
+    admin.from("renter_documents").select("kind, storage_path, content_type, uploaded_at").eq("external_order_id", order.id),
+    loadProfileDocuments(admin, order.customer_id),
+  ]);
+  const own = await withSignedUrls(admin, data ?? [], "booking");
+  return [...own, ...profile.filter((p) => !own.some((d) => d.kind === p.kind))];
+}
+
+/** Which documents each external-source reservation has (its own or its renter's profile). */
+export async function orderDocumentKinds(admin: Db, orders: { id: string; customer_id: string }[]): Promise<Map<string, DocumentKind[]>> {
+  const out = new Map<string, DocumentKind[]>();
+  if (!orders.length) return out;
+  const [{ data }, profile] = await Promise.all([
+    admin.from("renter_documents").select("external_order_id, kind").in("external_order_id", orders.map((o) => o.id)),
+    profileDocumentKinds(admin, orders.map((o) => o.customer_id)),
+  ]);
+  for (const o of orders) out.set(o.id, [...(profile.get(o.customer_id) ?? [])]);
+  for (const d of data ?? []) {
+    if (!d.external_order_id || !(DOCUMENT_KINDS as readonly string[]).includes(d.kind)) continue;
+    const list = out.get(d.external_order_id) ?? [];
+    if (!list.includes(d.kind as DocumentKind)) list.push(d.kind as DocumentKind);
+    out.set(d.external_order_id, list);
+  }
+  return out;
+}
+
 /** Driver documents still missing before this renter may start the trip (pickup check). */
 export async function missingDriverDocuments(admin: Db, booking: Pick<BookingRow, "id" | "customer_id">): Promise<DocumentKind[]> {
   const [{ data: own }, profile] = await Promise.all([
@@ -140,12 +168,14 @@ export async function notifyPickupPrep(admin: Db, bookingId: string): Promise<vo
   if (!b || !["pending_partner", "confirmed", "ready_for_pickup"].includes(b.state)) return;
   const { count } = await admin.from("notifications").select("id", { count: "exact", head: true }).eq("booking_id", b.id).eq("kind", "booking.prep");
   if ((count ?? 0) > 0) return;
+  const missing = await missingDriverDocuments(admin, b);
+  const docs = missing.map((k) => (k === "drivers_license" ? "your driver's license" : "proof of insurance"));
   await admin.from("notifications").insert({
     user_id: b.customer_id,
     booking_id: b.id,
     kind: "booking.prep",
-    title: `Before pickup: 3 steps for ${b.reference}`,
-    body: "Sign the rental agreement and upload your driver's license and proof of insurance. At pickup you will take photos of the car.",
+    title: `Before pickup: ${1 + missing.length} ${missing.length ? "steps" : "step"} for ${b.reference}`,
+    body: `Sign the rental agreement${docs.length ? ` and upload ${docs.join(" and ")}` : ""}. At pickup you will take photos of the car.`,
     link: `/bookings/${b.id}/confirmation#get-ready`,
   });
 }

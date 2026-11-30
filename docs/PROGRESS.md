@@ -5,6 +5,20 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-11-29
 
+### Milestone C, part 4: search, checkout and completing a reservation (2026-11-29, `main`)
+
+Migration `20261130000002_order_documents.sql`.
+
+- **Filters:** apply automatically (choices at once, sliders and typing after a short pause; no Apply button), radius presets 5 to 500 mi (validator now allows 1 to 500), "Specific vehicle" starts collapsed. The panel is no longer remounted on every filter change, so typing keeps focus.
+- **Listings:** every card says who lists the car ("Listed by … · Rental company / Individual host / Carrus Fleet, verified"). Carrus Fleet cards drop the Demo badge and say Reserve.
+- **Bigger Carrus Fleet catalog:** 81 models (15 sedans, 25 SUVs, 13 luxury, 12 trucks, 8 sports, 5 minivans, 3 vans), names checked against NHTSA vPIC for 2024, current-generation photos from Wikimedia Commons (license re-checked at runtime, one request per 50 titles).
+- **Checkout:** signed-in renters get name and phone filled in from the account (and a changed phone is saved back). Card on file shown under Account → Payment.
+- **Completing a reservation (D-046):** checkout takes no uploads. After booking, the reservation shows as incomplete ("Finish your reservation") on the confirmation and trip pages, trip cards ("Documents needed") and the inbox until the driver's license and proof of insurance are on file; then "Reservation complete". Accounts upload once (saved to the profile, so later bookings are complete right away); a guest's files belong to that reservation only (D-047). The pickup check stays blocked without them.
+- **Guests:** Trips lists the reservations made in this browser; the Inbox link is always in the header and menu.
+- **Weather (D-048):** each day of the trip on search results and trip pages, from Open-Meteo (forecast up to 16 days; otherwise last year's weather on the same dates, marked "typical").
+
+Last full check run (2026-11-29, part 4): lint, typecheck, production build, 117 unit, 62 integration, 32 browser tests, all passed.
+
 ### Milestone C, part 3: trips, directions and driver documents (2026-11-29, `main`)
 
 Migration `20261130000001_driver_documents.sql`.

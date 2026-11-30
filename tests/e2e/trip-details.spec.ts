@@ -99,6 +99,8 @@ test("driver documents are required: the inbox and account page ask for them", a
   await page.getByTestId("profile-task").getByRole("link", { name: /Upload documents/ }).click();
   await expect(page).toHaveURL(/\/account#documents$/);
   await expect(page.getByText("Driver documents required")).toBeVisible();
+  // Every account has the card on file, shown under Payment.
+  await expect(page.getByTestId("saved-card")).toContainText("Visa •••• 4242");
   const docs = page.getByTestId("driver-documents");
   await expect(docs).toHaveAttribute("data-missing", "2");
   await page.getByLabel("Driver's license file").setInputFiles({ name: "license.jpg", mimeType: "image/jpeg", buffer: JPEG });

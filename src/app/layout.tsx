@@ -33,16 +33,14 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
   const isPartner = user?.roles.includes("partner");
   const firstName = (user?.displayName || user?.email || "").replace(/\s*\(.*\)$/, "").split(/[\s@]/)[0];
   let unread = 0;
-  let showInbox = Boolean(user);
   if (user) {
     const { count } = await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
     unread = count ?? 0;
   } else {
-    // Guests get an inbox for the bookings made in this browser.
-    const guest = await guestUnreadCount().catch(() => null);
-    showInbox = guest !== null;
-    unread = guest ?? 0;
+    // Guests get an inbox for the bookings made in this browser (empty until they book).
+    unread = (await guestUnreadCount().catch(() => null)) ?? 0;
   }
+  const showInbox = true;
   return (
     <header className="sticky top-0 z-40 border-b hairline bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-[2400px] flex-wrap items-center gap-x-10 gap-y-3 px-4 py-3 sm:px-6 lg:h-[4.75rem] lg:px-8 lg:py-0">
@@ -56,6 +54,9 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
           <CompareNavLink className={navLink} activeClassName={navActive} />
           <NavLink href="/trips" match={["/trips", "/bookings"]} className={navLink} activeClassName={navActive}>
             Trips
+          </NavLink>
+          <NavLink href="/inbox" match={["/inbox"]} className={navLink} activeClassName={navActive}>
+            Inbox
           </NavLink>
           {isPartner && (
             <NavLink href="/partner" match={["/partner"]} className={navLink} activeClassName={navActive}>
@@ -75,6 +76,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
               href="/inbox"
               className="relative inline-flex size-10 items-center justify-center rounded-full border border-gray-300 text-gray-900 hover:border-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2"
               aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}
+              data-testid="inbox-bell"
             >
               <Bell className="size-[1.1rem]" aria-hidden />
               {unread > 0 && (

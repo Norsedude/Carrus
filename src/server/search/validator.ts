@@ -81,7 +81,7 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
   const radiusText = one(raw.radius);
   if (radiusText) {
     const r = wholeNumber(radiusText);
-    if (r === null || r < 1 || r > 200) errors.radius = "Radius must be a whole number from 1 to 200 miles";
+    if (r === null || r < 1 || r > 500) errors.radius = "Radius must be a whole number from 1 to 500 miles";
     else radiusMiles = r;
   }
 

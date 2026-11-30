@@ -5,8 +5,11 @@ import { BadgeCheck, CalendarDays, CreditCard, ExternalLink, Inbox, MapPin } fro
 import { Avatar } from "@/components/avatar";
 import { VehicleImage } from "@/components/brand";
 import { PhotoCredit } from "@/components/photo-credit";
-import { DriverDocuments, PickupPanel, PickupSteps } from "@/components/pickup-prep";
+import { DriverDocuments, PickupPanel, PickupSteps, ReservationCompletion } from "@/components/pickup-prep";
+import { DOCUMENT_KINDS } from "@/lib/pickup-tasks";
+import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { TripWeather } from "@/components/trip-weather";
 import { Badge, Notice, PageShell, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
@@ -14,7 +17,7 @@ import { formatCents } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { getOrderAccess, isOwnFleet, listingOf, orderHostName, orderPickup, orderReference, orderTasks } from "@/server/booking/external-trip";
-import { loadProfileDocuments } from "@/server/booking/pickup-prep";
+import { loadOrderDocuments } from "@/server/booking/pickup-prep";
 import { tripMessages } from "@/server/inbox";
 
 export const metadata: Metadata = { title: "Your reservation" };
@@ -41,7 +44,7 @@ export default async function ExternalReservationPage({ params }: { params: Prom
   const admin = createAdminClient();
   const l = listingOf(order);
   const tz = l.timeZone;
-  const [documents, messages] = await Promise.all([loadProfileDocuments(admin, order.customer_id), tripMessages(admin, { orderId: order.id }, order.customer_id)]);
+  const [documents, messages] = await Promise.all([loadOrderDocuments(admin, order), tripMessages(admin, { orderId: order.id }, order.customer_id)]);
   const now = getNow();
   const tasks = orderTasks(order, documents.map((d) => d.kind), now);
   const open = tasks.filter((t) => !t.done).length;
@@ -72,6 +75,7 @@ export default async function ExternalReservationPage({ params }: { params: Prom
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0 space-y-5">
+            {upcoming && !started && <ReservationCompletion missing={DOCUMENT_KINDS.filter((k) => !documents.some((d) => d.kind === k))} />}
             {/* Car and host */}
             <section className={`${cardCls} grid overflow-hidden md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]`} aria-labelledby="car-heading" data-testid="car-and-host">
               <div className="relative">
@@ -144,6 +148,11 @@ export default async function ExternalReservationPage({ params }: { params: Prom
             )}
 
             {upcoming && <PickupPanel pickup={pickup} pickupAt={order.pickup_at} returnAt={order.return_at} timeZone={tz} />}
+            {upcoming && (
+              <Suspense fallback={null}>
+                <TripWeather point={pickup} pickupAt={order.pickup_at} returnAt={order.return_at} timeZone={tz} placeLabel={pickup.label} />
+              </Suspense>
+            )}
             {upcoming && !started && (
               <PickupSteps locationLabel={pickup.label} pickupAt={order.pickup_at} returnAt={order.return_at} timeZone={tz} freeCancelUntil={freeCancelUntil} verifiedHost={own} who="counter" />
             )}

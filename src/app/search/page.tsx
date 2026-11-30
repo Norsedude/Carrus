@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { TripWeather } from "@/components/trip-weather";
 import { Bookmark, MapPin } from "lucide-react";
 import { saveSearchAction } from "@/app/actions/account";
 import { CompareHint, CompareTray } from "@/components/compare";
@@ -109,11 +111,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </p>
 
       </div>
+      <div className="mt-4">
+        <Suspense fallback={null}>
+          <TripWeather point={criteria.coordinates} pickupAt={criteria.pickupAt} returnAt={criteria.returnAt} timeZone={criteria.timeZone} placeLabel={criteria.locationLabel} compact />
+        </Suspense>
+      </div>
 
       <div className="mt-8 flex flex-col gap-6 lg:grid lg:grid-cols-[auto_1fr] lg:gap-8">
         <FilterSidebar activeCount={activeCount}>
           <FiltersPanel
-            key={JSON.stringify(raw)}
+            // Kept across filter changes (they apply as you type); a new place or dates start fresh.
+            key={`${criteria.locationLabel}|${criteria.pickupLocal}|${criteria.returnLocal}`}
             base={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, ret: criteria.returnLocal }}
             values={{
               types: criteria.vehicleTypes,

@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
@@ -9,14 +8,12 @@ import { DOCUMENT_KINDS, DOCUMENT_LABELS, PAPERWORK_STATES, type DocumentKind } 
 import { AGREEMENT_VERSION } from "@/lib/rental-agreement";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getCustomerAccess, type CustomerAccess } from "@/server/booking/access";
-import { RENTER_DOCS_BUCKET, notifyHost } from "@/server/booking/pickup-prep";
-import { sniffImage } from "@/server/vehicles/photos";
+import { notifyHost } from "@/server/booking/pickup-prep";
+import { checkDocumentFile, saveDriverDocument, type DocumentTarget } from "@/server/driver-documents";
 
 export type PrepState = { tone?: "success" | "error"; message?: string };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-/** Matches the bucket limit. Photos are shrunk in the browser first; PDFs must fit Vercel's 4.5 MB request cap. */
-const MAX_DOCUMENT_BYTES = 10_000_000;
 
 function refresh(access: CustomerAccess) {
   revalidatePath(access.home);
@@ -51,13 +48,6 @@ export async function signAgreementAction(_prev: PrepState, form: FormData): Pro
   return { tone: "success", message: error ? "This agreement was already signed." : "Rental agreement signed." };
 }
 
-function sniffDocument(bytes: Uint8Array): { ext: string; mime: "image/jpeg" | "image/png" | "image/webp" | "application/pdf" } | null {
-  const image = sniffImage(bytes);
-  if (image) return image;
-  if (bytes.length >= 5 && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return { ext: "pdf", mime: "application/pdf" };
-  return null;
-}
-
 /** Upload or replace the driver's license or proof of insurance for this reservation. */
 export async function uploadRenterDocumentAction(_prev: PrepState, form: FormData): Promise<PrepState> {
   const access = await getCustomerAccess(text(form, "bookingId"));
@@ -66,94 +56,70 @@ export async function uploadRenterDocumentAction(_prev: PrepState, form: FormDat
   if (!DOCUMENT_KINDS.includes(kind)) return { tone: "error", message: "Unknown document." };
   const label = DOCUMENT_LABELS[kind];
   if (!canEditPaperwork(access.booking.state)) return { tone: "error", message: "This reservation is closed, so documents can no longer be added." };
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { tone: "error", message: `Choose a photo or PDF of your ${label.toLowerCase()}.` };
-  if (file.size > MAX_DOCUMENT_BYTES) return { tone: "error", message: "That file is larger than 10 MB." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = sniffDocument(bytes.subarray(0, 16));
-  if (!type) return { tone: "error", message: "Use a JPG, PNG, WebP or PDF file." };
+  const file = await checkDocumentFile(form.get("file"), kind);
+  if ("error" in file) return { tone: "error", message: file.error };
 
   const admin = createAdminClient();
-  const path = `${access.booking.id}/${kind}-${randomUUID()}.${type.ext}`;
-  const { error: uploadError } = await admin.storage.from(RENTER_DOCS_BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
-  if (uploadError) return { tone: "error", message: "The upload failed. Try again." };
-
-  const { data: old } = await admin.from("renter_documents").select("storage_path").eq("booking_id", access.booking.id).eq("kind", kind).maybeSingle();
-  const { error } = await admin.from("renter_documents").upsert(
-    { booking_id: access.booking.id, kind, storage_path: path, content_type: type.mime, size_bytes: file.size, uploaded_by: access.actorId, uploaded_at: new Date().toISOString() },
-    { onConflict: "booking_id,kind" },
-  );
-  if (error) {
-    await admin.storage.from(RENTER_DOCS_BUCKET).remove([path]);
-    return { tone: "error", message: "We could not save the document. Try again." };
-  }
-  if (old?.storage_path) {
-    const { error: removeError } = await admin.storage.from(RENTER_DOCS_BUCKET).remove([old.storage_path]);
-    if (removeError) console.error("renter document cleanup failed", old.storage_path, removeError.message);
-  }
-  await notifyHost(admin, access.booking, "partner.document", `${label} uploaded: ${access.booking.reference}`, `The renter ${old ? "replaced" : "uploaded"} their ${label.toLowerCase()}.`);
+  const saved = await saveDriverDocument(admin, { kind: "booking", bookingId: access.booking.id, uploadedBy: access.actorId }, kind, file);
+  if (!saved.ok) return { tone: "error", message: "We could not save the document. Try again." };
+  await notifyHost(admin, access.booking, "partner.document", `${label} uploaded: ${access.booking.reference}`, `The renter ${saved.replaced ? "replaced" : "uploaded"} their ${label.toLowerCase()}.`);
   refresh(access);
-  return { tone: "success", message: `${label} ${old ? "replaced" : "uploaded"}.` };
+  return { tone: "success", message: `${label} ${saved.replaced ? "replaced" : "uploaded"}.` };
 }
 
 /**
- * Whose profile a driver document goes on: the signed-in account, or (no
- * session) the guest account behind a booking or order made in this browser.
+ * Where a driver document goes: a signed-in renter's own profile (counts for
+ * every trip). Without a session, a guest may only add it to a booking or
+ * order made in this browser, never to an account profile.
  */
-async function documentOwner(form: FormData): Promise<string | null> {
+async function documentTarget(form: FormData): Promise<DocumentTarget | null> {
   const user = await getSessionUser();
-  if (user) return user.id;
   const guest = await readGuestAccess();
   const admin = createAdminClient();
   const orderId = text(form, "orderId");
-  if (orderId && guest.orders.includes(orderId)) {
-    const { data } = await admin.from("external_demo_orders").select("customer_id").eq("id", orderId).maybeSingle();
-    return data?.customer_id ?? null;
-  }
   const bookingId = text(form, "bookingId");
-  if (bookingId && guest.bookings.includes(bookingId)) {
-    const { data } = await admin.from("bookings").select("customer_id").eq("id", bookingId).maybeSingle();
-    return data?.customer_id ?? null;
+  // A reservation owned by someone else (a guest booking made in this browser
+  // while signed in as another account) keeps its documents on that reservation.
+  if (orderId) {
+    const { data } = await admin.from("external_demo_orders").select("customer_id").eq("id", orderId).maybeSingle();
+    if (data && user && data.customer_id === user.id) return { kind: "profile", userId: user.id };
+    if (data && guest.orders.includes(orderId)) return { kind: "order", orderId, uploadedBy: data.customer_id };
+    return null;
   }
-  return null;
+  if (bookingId) {
+    const { data } = await admin.from("bookings").select("customer_id").eq("id", bookingId).maybeSingle();
+    if (data && user && data.customer_id === user.id) return { kind: "profile", userId: user.id };
+    if (data && guest.bookings.includes(bookingId)) return { kind: "booking", bookingId, uploadedBy: data.customer_id };
+    return null;
+  }
+  return user ? { kind: "profile", userId: user.id } : null;
 }
 
-/** Save or replace a driver document on the renter's profile. It counts for every reservation. */
+/** Save or replace a driver document: on the profile when signed in, else on the guest's reservation. */
 export async function uploadProfileDocumentAction(_prev: PrepState, form: FormData): Promise<PrepState> {
-  const owner = await documentOwner(form);
-  if (!owner) return { tone: "error", message: "Sign in to save documents to your profile." };
+  const target = await documentTarget(form);
+  if (!target) return { tone: "error", message: "Reservation not found. Sign in to save documents to your profile." };
   const kind = text(form, "kind") as DocumentKind;
   if (!DOCUMENT_KINDS.includes(kind)) return { tone: "error", message: "Unknown document." };
   const label = DOCUMENT_LABELS[kind];
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { tone: "error", message: `Choose a photo or PDF of your ${label.toLowerCase()}.` };
-  if (file.size > MAX_DOCUMENT_BYTES) return { tone: "error", message: "That file is larger than 10 MB." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = sniffDocument(bytes.subarray(0, 16));
-  if (!type) return { tone: "error", message: "Use a JPG, PNG, WebP or PDF file." };
+  const file = await checkDocumentFile(form.get("file"), kind);
+  if ("error" in file) return { tone: "error", message: file.error };
 
   const admin = createAdminClient();
-  const path = `profiles/${owner}/${kind}-${randomUUID()}.${type.ext}`;
-  const { error: uploadError } = await admin.storage.from(RENTER_DOCS_BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
-  if (uploadError) return { tone: "error", message: "The upload failed. Try again." };
-  const { data: old } = await admin.from("profile_documents").select("storage_path").eq("user_id", owner).eq("kind", kind).maybeSingle();
-  const { error } = await admin.from("profile_documents").upsert(
-    { user_id: owner, kind, storage_path: path, content_type: type.mime, size_bytes: file.size, uploaded_at: new Date().toISOString() },
-    { onConflict: "user_id,kind" },
-  );
-  if (error) {
-    await admin.storage.from(RENTER_DOCS_BUCKET).remove([path]);
-    return { tone: "error", message: "We could not save the document. Try again." };
-  }
-  if (old?.storage_path) {
-    const { error: removeError } = await admin.storage.from(RENTER_DOCS_BUCKET).remove([old.storage_path]);
-    if (removeError) console.error("profile document cleanup failed", old.storage_path, removeError.message);
+  const saved = await saveDriverDocument(admin, target, kind, file);
+  if (!saved.ok) return { tone: "error", message: "We could not save the document. Try again." };
+  // Uploaded from a trip page: tell that booking's host, and refresh its pages.
+  const access = text(form, "bookingId") ? await getCustomerAccess(text(form, "bookingId")) : null;
+  if (access) {
+    await notifyHost(admin, access.booking, "partner.document", `${label} uploaded: ${access.booking.reference}`, `The renter ${saved.replaced ? "replaced" : "uploaded"} their ${label.toLowerCase()}.`);
+    refresh(access);
   }
   revalidatePath("/account");
   revalidatePath("/inbox");
   revalidatePath("/trips", "layout");
   revalidatePath("/external/confirmation", "layout");
-  return { tone: "success", message: `${label} ${old ? "replaced" : "saved to your profile"}.` };
+  const where = target.kind === "profile" ? "saved to your profile" : "saved to this reservation";
+  return { tone: "success", message: `${label} ${saved.replaced ? "replaced" : where}.` };
 }
 
 /** Guests have no account session: mark read the messages for bookings and orders made in this browser. */

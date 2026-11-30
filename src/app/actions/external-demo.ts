@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { createExternalDemoOrder, confirmExternalDemoOrder } from "@/server/booking/external-demo";
 import { guestUserId } from "@/server/booking/guest";
 import { SAVED_DEMO_CARD, validateCard, type CardFieldErrors } from "@/server/payments/simulated";
+import { fillProfileGaps } from "@/server/booking/checkout-profile";
 import { ensureLocation } from "@/server/search/geocode";
 import { validateSearch } from "@/server/search/validator";
 
@@ -89,10 +90,14 @@ export async function confirmExternalDemoAction(_prev: ExternalDemoState, form: 
   if (form.get("terms") !== "on") fieldErrors.terms = TERMS_MESSAGE;
   if (Object.keys(fieldErrors).length) return { values, fieldErrors, message: "Fix the highlighted fields. No payment was made." };
 
-  const result = await confirmExternalDemoOrder(createAdminClient(), {
+  const admin = createAdminClient();
+  const result = await confirmExternalDemoOrder(admin, {
     orderId, userId: user.id, name: values.contactName, phone: values.contactPhone, cardNumber: card.number,
   });
-  if (result === "confirmed") redirect(`/external/confirmation/${orderId}`);
+  if (result === "confirmed") {
+    await fillProfileGaps(admin, user.id, values.contactName, values.contactPhone);
+    redirect(`/external/confirmation/${orderId}`);
+  }
   return { values, fieldErrors: {}, message: FAILURE_MESSAGES[result] };
 }
 

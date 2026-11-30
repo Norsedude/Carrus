@@ -19,12 +19,24 @@ export function vehicleHref(id: string, trip: { pickup: string; ret: string; loc
 
 const wholeDollars = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : formatCents(cents));
 
+/** Carrus-managed listings (no outside company involved). */
+const OWN_FLEET = ["public-demo", "demo-external"];
+
+/** Who lists the car: the host or rental company, Carrus Fleet, or the outside provider. */
+export function listedBy(l: Pick<VehicleListing, "partner" | "providerKey" | "providerName">): { name: string; kind: string; verified: boolean } {
+  if (l.partner) return { name: l.partner.displayName, kind: l.partner.kind === "company" ? "Rental company" : "Individual host", verified: l.partner.verified };
+  if (OWN_FLEET.includes(l.providerKey)) return { name: "Carrus Fleet", kind: "Carrus-managed fleet", verified: true };
+  return { name: l.providerName, kind: "Rental company", verified: false };
+}
+
 /** Search result row: photo, the exact vehicle, who offers it, and the all-in total. */
 export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: { pickup: string; ret: string; location: string; radius?: number } }) {
   const name = vehicleName(listing);
   const native = listing.bookingCapability === "native_booking";
   const days = listing.price.billableDays;
   const specs = [listing.year, `${listing.seats} seats`, listing.transmission, listing.vehicleType].join(" · ");
+  const owner = listedBy(listing);
+  const ownFleet = OWN_FLEET.includes(listing.providerKey);
   return (
     <li className="@container" data-testid="vehicle-card" data-code={listing.publicCode}>
       <div className={`${cardCls} lift group grid h-full grid-cols-1 gap-5 p-4 @xl:grid-cols-[13rem_minmax(0,1fr)] @xl:p-5 @4xl:grid-cols-[15rem_minmax(0,1fr)_12rem]`}>
@@ -55,7 +67,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
               transmission: listing.transmission,
               exact: listing.exactMatch,
               demo: listing.isMockSource,
-              offeredBy: listing.partner ? listing.partner.displayName : listing.providerName,
+              offeredBy: owner.name,
               distanceMiles: listing.distanceMiles,
               dailyCents: listing.dailyRateCents,
               totalCents: listing.price.totalCents,
@@ -79,19 +91,17 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
             <MapPin className="size-4" aria-hidden />
             {listing.distanceMiles !== null ? `${listing.distanceMiles.toFixed(1)} mi away` : listing.locationLabel}
           </span>
-          {listing.partner && (
-            <span className="inline-flex items-center gap-1.5">
-              {listing.partner.verified ? <BadgeCheck className="size-4 text-accent" aria-hidden /> : <Building2 className="size-4" aria-hidden />}
-              {listing.partner.displayName}
-              {listing.partner.verified && " · Verified partner"}
-            </span>
-          )}
+        </p>
+        <p className="flex flex-wrap items-center gap-1.5 text-[0.9rem] text-gray-700" data-testid="listed-by">
+          {owner.verified ? <BadgeCheck className="size-4 shrink-0 text-accent" aria-hidden /> : <Building2 className="size-4 shrink-0 text-gray-500" aria-hidden />}
+          <span>Listed by <span className="font-medium text-gray-900">{owner.name}</span></span>
+          <span className="text-gray-500">· {owner.kind}{owner.verified ? ", verified" : ""}</span>
         </p>
         <p className="flex flex-wrap gap-1.5 pt-1">
-          {listing.cancellationPolicy === "free_24h" && <Badge tone="green">Free cancellation</Badge>}
+          {(listing.cancellationPolicy === "free_24h" || ownFleet) && <Badge tone="green">Free cancellation</Badge>}
           {listing.exactMatch ? <Badge tone="blue">Exact vehicle</Badge> : <Badge tone="amber">Or similar</Badge>}
           {listing.bookingMode === "request" && <Badge tone="neutral">Host approval</Badge>}
-          {listing.isMockSource && <Badge tone="amber">Demo</Badge>}
+          {listing.isMockSource && !ownFleet && <Badge tone="amber">Demo</Badge>}
         </p>
         {!native && listing.sourceUrl && (
           <details className="pt-1 text-sm text-gray-700">
@@ -135,10 +145,10 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
               <input type="hidden" name="pickup" value={trip.pickup} />
               <input type="hidden" name="return" value={trip.ret} />
               <input type="hidden" name="radius" value={trip.radius ?? 25} />
-              <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap @xl:w-auto`}>Demo checkout</button>
+              <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap @xl:w-auto`}>{ownFleet ? "Reserve" : "Demo checkout"}<span className="sr-only">: {name}</span></button>
             </form>
             <a href={listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-sm text-gray-600 underline underline-offset-4 hover:text-gray-900">
-              {listing.isMockSource ? "About this listing" : "Original listing"}<span className="sr-only">: {name}</span>
+              {ownFleet ? "About this car" : listing.isMockSource ? "About this listing" : "Original listing"}<span className="sr-only">: {name}</span>
             </a>
           </>
         ) : (

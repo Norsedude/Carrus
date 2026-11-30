@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, UserRoundCheck } from "lucide-react";
 import { confirmExternalDemoAction, type ExternalDemoState } from "@/app/actions/external-demo";
+import { CheckoutDocumentsNote } from "@/components/checkout-documents";
 import { Field, Notice, btnPrimary } from "@/components/ui";
+import type { DocumentKind } from "@/lib/pickup-tasks";
 
 /**
  * Checkout for an external-source listing. Carrus Fleet listings (`ownFleet`)
@@ -17,6 +19,8 @@ export function DemoCheckoutForm({
   initial,
   ownFleet = false,
   amountLabel,
+  docsOnFile = [],
+  fromAccount = false,
 }: {
   orderId?: string;
   /** Guest checkout: the offer to create the order from (no account needed). */
@@ -24,6 +28,9 @@ export function DemoCheckoutForm({
   initial: ExternalDemoState;
   ownFleet?: boolean;
   amountLabel?: string;
+  /** Driver documents already on the account profile. */
+  docsOnFile?: readonly DocumentKind[];
+  fromAccount?: boolean;
 }) {
   const [state, action, pending] = useActionState(confirmExternalDemoAction, initial);
   const [payWith, setPayWith] = useState<"saved" | "other">(initial.values.payWith ?? "saved");
@@ -42,12 +49,18 @@ export function DemoCheckoutForm({
       {state.message && <Notice tone="error">{state.message}</Notice>}
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Driver contact</legend>
+        {fromAccount && (
+          <p className="flex items-center gap-2 text-sm text-gray-600" data-testid="contact-from-account">
+            <UserRoundCheck className="size-4 text-accent" aria-hidden /> Filled in from your account. Changes here are saved to your profile.
+          </p>
+        )}
         {guest && (
           <Field label="Email" name="guestEmail" type="email" autoComplete="email" defaultValue={state.values.guestEmail} error={e.guestEmail} hint="Your confirmation and trip details are saved to this email. No account needed." />
         )}
         <Field label="Full name" name="contactName" autoComplete="name" defaultValue={state.values.contactName} error={e.contactName} />
         <Field label="Mobile phone" name="contactPhone" type="tel" autoComplete="tel" defaultValue={state.values.contactPhone} error={e.contactPhone} hint="Used for pickup updates." />
       </fieldset>
+      {ownFleet && <CheckoutDocumentsNote onFile={docsOnFile} guest={Boolean(guest)} />}
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Payment</legend>
         <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">

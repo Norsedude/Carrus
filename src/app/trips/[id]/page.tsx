@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
 import { InspectionRecord } from "@/components/inspection-record";
-import { AtPickup, CarAndHost, GetReady, PickupDetails } from "@/components/pickup-prep";
+import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } from "@/components/pickup-prep";
+import { DOCUMENT_KINDS, isPrepState } from "@/lib/pickup-tasks";
 import { PriceBreakdownView } from "@/components/price";
 import { TripPlanner } from "@/components/trip-planner";
+import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { TripWeather } from "@/components/trip-weather";
 import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, cardCls } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
@@ -95,9 +98,15 @@ export default async function TripPage({
             <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
             <p className="text-sm text-gray-700">Driver: {b.contact_name} · {b.contact_phone}</p>
           </div>
+          {isPrepState(b.state) && <ReservationCompletion missing={DOCUMENT_KINDS.filter((k) => !prep.documents.some((d) => d.kind === k))} />}
           <CarAndHost booking={b} prep={prep} />
-          <GetReady booking={b} prep={prep} pickupCheckHref={`/trips/${b.id}/pickup-check`} freeCancelUntil={freeCancelUntil} />
+          <GetReady booking={b} prep={prep} pickupCheckHref={`/trips/${b.id}/pickup-check`} freeCancelUntil={freeCancelUntil} docScope="profile" />
           {upcoming && <PickupDetails booking={b} prep={prep} />}
+          {upcoming && prep.pickup && (
+            <Suspense fallback={null}>
+              <TripWeather point={prep.pickup} pickupAt={b.pickup_at} returnAt={b.return_at} timeZone={v.timeZone} placeLabel={prep.pickup.label} />
+            </Suspense>
+          )}
 
           {start && metro && upcoming && (
             <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="planner-heading">

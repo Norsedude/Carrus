@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, UserRoundCheck } from "lucide-react";
 import { checkoutAction, type CheckoutState } from "@/app/actions/booking";
+import { CheckoutDocumentsNote } from "@/components/checkout-documents";
 import { Field, Notice, btnPrimary, btnSecondary } from "@/components/ui";
+import type { DocumentKind } from "@/lib/pickup-tasks";
 
 export function CheckoutForm({
   quoteId,
@@ -13,6 +15,8 @@ export function CheckoutForm({
   backHref,
   guest = false,
   requestMode = false,
+  docsOnFile = [],
+  fromAccount = false,
 }: {
   quoteId: string;
   initial: CheckoutState;
@@ -20,6 +24,10 @@ export function CheckoutForm({
   backHref: string;
   guest?: boolean;
   requestMode?: boolean;
+  /** Driver documents already on the account profile. */
+  docsOnFile?: readonly DocumentKind[];
+  /** Contact details were filled in from the account. */
+  fromAccount?: boolean;
 }) {
   const [state, action, pending] = useActionState(checkoutAction, initial);
   const [payWith, setPayWith] = useState<"saved" | "other">(initial.values.payWith ?? "saved");
@@ -48,6 +56,11 @@ export function CheckoutForm({
 
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Driver contact</legend>
+        {fromAccount && (
+          <p className="flex items-center gap-2 text-sm text-gray-600" data-testid="contact-from-account">
+            <UserRoundCheck className="size-4 text-accent" aria-hidden /> Filled in from your account. Changes here are saved to your profile.
+          </p>
+        )}
         {guest && (
           <Field
             label="Email"
@@ -62,6 +75,8 @@ export function CheckoutForm({
         <Field label="Full name" name="contactName" autoComplete="name" defaultValue={state.values.contactName} error={e.contactName} />
         <Field label="Mobile phone" name="contactPhone" type="tel" autoComplete="tel" defaultValue={state.values.contactPhone} error={e.contactPhone} hint="Shared with the rental partner for this reservation." />
       </fieldset>
+
+      <CheckoutDocumentsNote onFile={docsOnFile} guest={guest} />
 
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Payment (demo)</legend>

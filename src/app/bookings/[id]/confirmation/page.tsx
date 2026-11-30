@@ -3,14 +3,16 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
-import { AtPickup, CarAndHost, GetReady, PickupDetails } from "@/components/pickup-prep";
+import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } from "@/components/pickup-prep";
 import { PriceBreakdownView } from "@/components/price";
+import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { TripWeather } from "@/components/trip-weather";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
-import { openTaskCount } from "@/lib/pickup-tasks";
+import { DOCUMENT_KINDS, isPrepState, openTaskCount } from "@/lib/pickup-tasks";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { getCustomerAccess } from "@/server/booking/access";
@@ -96,9 +98,15 @@ export default async function ConfirmationPage({ params, searchParams }: { param
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0 space-y-5">
+            {isPrepState(state) && <ReservationCompletion missing={DOCUMENT_KINDS.filter((k) => !prep.documents.some((d) => d.kind === k))} />}
             <CarAndHost booking={booking} prep={prep} />
-            <GetReady booking={booking} prep={prep} pickupCheckHref={`/trips/${booking.id}/pickup-check`} freeCancelUntil={freeCancelUntil} />
+            <GetReady booking={booking} prep={prep} pickupCheckHref={`/trips/${booking.id}/pickup-check`} freeCancelUntil={freeCancelUntil} docScope={guest ? "booking" : "profile"} />
             {(live || state === "pending_partner") && <PickupDetails booking={booking} prep={prep} />}
+            {(live || state === "pending_partner") && state !== "completed" && prep.pickup && (
+              <Suspense fallback={null}>
+                <TripWeather point={prep.pickup} pickupAt={booking.pickup_at} returnAt={booking.return_at} timeZone={tz} placeLabel={prep.pickup.label} />
+              </Suspense>
+            )}
             {(live || state === "pending_partner") && state !== "completed" && <AtPickup booking={booking} prep={prep} freeCancelUntil={freeCancelUntil} />}
             <CancelReservation bookingId={booking.id} back={`/bookings/${booking.id}/confirmation`} preview={preview} timeZone={tz} />
           </div>

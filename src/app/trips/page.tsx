@@ -5,14 +5,15 @@ import { VehicleImage } from "@/components/brand";
 import { KeyArt } from "@/components/illustrations";
 import { TripsMap } from "@/components/trips-map";
 import { Badge, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
-import { requireUser } from "@/lib/auth/session";
+import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
+import { readGuestAccess } from "@/lib/guest-access";
 import { formatCents } from "@/lib/money";
-import { openTaskCount, prepTasks } from "@/lib/pickup-tasks";
+import { DOCUMENT_KINDS, isPrepState, openTaskCount, prepTasks } from "@/lib/pickup-tasks";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { listingOf, orderHref, orderReference, orderTasks } from "@/server/booking/external-trip";
-import { profileDocumentKinds } from "@/server/booking/pickup-prep";
+import { orderDocumentKinds } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { paperworkFor } from "@/server/inbox";
@@ -39,6 +40,8 @@ type Trip = {
   coords: { lat: number; lng: number } | null;
   totalCents: number;
   todo: number;
+  /** Booked, but the license or insurance is not on file yet (reservation incomplete). */
+  docsNeeded: boolean;
   upcoming: boolean;
 };
 
@@ -51,39 +54,54 @@ function countdown(pickupAt: string, returnAt: string, now: number): string {
   return `In ${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
+const BOOKING_FIELDS = "id, reference, state, pickup_at, return_at, total_cents, vehicle_snapshot, vehicle_id, customer_id";
+
+/**
+ * Signed-in renters see all their reservations. Guests (no account) see the
+ * ones made in this browser, the same set their guest inbox shows.
+ */
 export default async function TripsPage() {
-  const user = await requireUser("/trips");
+  const user = await getSessionUser();
   await expirePendingRequests();
-  const db = await createClient();
   const admin = createAdminClient();
-  const [{ data }, { data: orderData }, profile] = await Promise.all([
-    db.from("bookings").select("id, reference, state, pickup_at, return_at, total_cents, vehicle_snapshot, vehicle_id, customer_id").eq("customer_id", user.id).order("pickup_at", { ascending: true }),
-    db.from("external_demo_orders").select("*").eq("customer_id", user.id).eq("state", "confirmed").order("pickup_at", { ascending: true }),
-    profileDocumentKinds(admin, [user.id]),
-  ]);
+  const guestIds = user ? null : await readGuestAccess();
+  const [{ data }, { data: orderData }] = user
+    ? await (async () => {
+        const db = await createClient();
+        return Promise.all([
+          db.from("bookings").select(BOOKING_FIELDS).eq("customer_id", user.id).order("pickup_at", { ascending: true }),
+          db.from("external_demo_orders").select("*").eq("customer_id", user.id).eq("state", "confirmed").order("pickup_at", { ascending: true }),
+        ]);
+      })()
+    : await Promise.all([
+        guestIds!.bookings.length ? admin.from("bookings").select(BOOKING_FIELDS).in("id", guestIds!.bookings) : Promise.resolve({ data: [] }),
+        guestIds!.orders.length ? admin.from("external_demo_orders").select("*").in("id", guestIds!.orders).eq("state", "confirmed") : Promise.resolve({ data: [] }),
+      ]);
   const bookings = data ?? [];
   const orders = orderData ?? [];
   const now = getNow();
   const nowMs = now.getTime();
+  const tripHref = (id: string) => (user ? `/trips/${id}` : `/bookings/${id}/confirmation`);
 
   // Pickup coordinates and checklists for the customer's own reservations.
   const ids = [...new Set(bookings.map((b) => b.vehicle_id))];
-  const [{ data: cars }, paperwork] = await Promise.all([
+  const [{ data: cars }, paperwork, orderDocs] = await Promise.all([
     ids.length ? admin.from("vehicles").select("id, latitude, longitude").in("id", ids) : Promise.resolve({ data: [] as { id: string; latitude: number; longitude: number }[] }),
     paperworkFor(admin, bookings),
+    orderDocumentKinds(admin, orders),
   ]);
   const coords = new Map((cars ?? []).map((c) => [c.id, { lat: c.latitude, lng: c.longitude }]));
-  const have = profile.get(user.id) ?? [];
 
   const trips: Trip[] = [
     ...bookings.map((b): Trip => {
       const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
       const tasks = prepTasks({ state: b.state, agreementSigned: paperwork.signed.has(b.id), documents: paperwork.docs.get(b.id) ?? [], pickupChecked: paperwork.checked.has(b.id) });
       return {
-        id: b.id, href: `/trips/${b.id}`, reference: b.reference, state: b.state,
+        id: b.id, href: tripHref(b.id), reference: b.reference, state: b.state,
         name: `${v.year} ${v.make} ${v.model}`, make: v.make, model: v.model, vehicleType: v.vehicleType, color: v.color, photoUrl: v.photoUrl ?? null,
         pickupAt: b.pickup_at, returnAt: b.return_at, timeZone: v.timeZone, locationLabel: v.locationLabel, coords: coords.get(b.vehicle_id) ?? null,
         totalCents: b.total_cents, todo: openTaskCount(tasks),
+        docsNeeded: isPrepState(b.state) && (paperwork.docs.get(b.id) ?? []).length < DOCUMENT_KINDS.length,
         upcoming: new Date(b.return_at).getTime() >= nowMs && !DONE.includes(b.state),
       };
     }),
@@ -94,7 +112,8 @@ export default async function TripsPage() {
         id: o.id, href: orderHref(o.id), reference: orderReference(o), state: upcoming ? (new Date(o.pickup_at).getTime() <= nowMs ? "active" : "confirmed") : "completed",
         name: `${l.year} ${l.make} ${l.model}`, make: l.make, model: l.model, vehicleType: l.vehicleType, color: l.color, photoUrl: l.photoUrl,
         pickupAt: o.pickup_at, returnAt: o.return_at, timeZone: l.timeZone, locationLabel: l.locationLabel, coords: l.coordinates,
-        totalCents: o.total_cents, todo: openTaskCount(orderTasks(o, have, now)), upcoming,
+        totalCents: o.total_cents, todo: openTaskCount(orderTasks(o, orderDocs.get(o.id) ?? [], now)), upcoming,
+        docsNeeded: new Date(o.pickup_at).getTime() > nowMs && (orderDocs.get(o.id) ?? []).length < DOCUMENT_KINDS.length,
       };
     }),
   ];
@@ -116,6 +135,7 @@ export default async function TripsPage() {
           </div>
           <p className="flex flex-wrap items-center gap-2">
             <StateBadge state={t.state} />
+            {!dim && t.docsNeeded && <span data-testid="docs-needed"><Badge tone="amber">Documents needed</Badge></span>}
             {!dim && t.todo > 0 && <Badge tone="amber"><ClipboardList className="mr-1 inline size-3" aria-hidden />{t.todo} to do</Badge>}
           </p>
           <p className="flex items-start gap-1.5 text-sm text-gray-600">
@@ -145,13 +165,23 @@ export default async function TripsPage() {
   return (
     <PageShell title="My trips" intro={upcoming.length ? `${upcoming.length} upcoming · open a trip for the pickup map, directions and everything to bring.` : undefined}>
       {trips.length === 0 ? (
-        <div className={`${cardCls} flex flex-col items-center p-10 text-center`}>
+        <div className={`${cardCls} flex flex-col items-center p-10 text-center`} data-testid="trips-empty">
           <KeyArt className="h-28 w-44 text-gray-900" />
-          <p className="mt-4 text-gray-600">You have no reservations yet.</p>
-          <Link href="/#search" className={`${btnPrimary} mt-5`}>Search vehicles</Link>
+          <p className="mt-4 max-w-md text-gray-600">
+            {user ? "You have no reservations yet." : "Reservations you make as a guest on this device show up here. Sign in to see the trips on your account."}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link href="/#search" className={btnPrimary}>Search vehicles</Link>
+            {!user && <Link href="/login?next=%2Ftrips" className={btnSecondary}>Sign in</Link>}
+          </div>
         </div>
       ) : (
         <div className="space-y-10">
+          {!user && (
+            <p className="rounded-2xl border border-dashed border-gray-300 p-4 text-sm text-gray-600" data-testid="guest-trips-note">
+              Guest trips booked on this device. <Link href="/signup" className="font-medium text-gray-900 underline underline-offset-4">Create an account</Link> to keep your details, license and insurance on file for faster bookings.
+            </p>
+          )}
           {points.length > 0 && <TripsMap points={points} />}
           <section aria-labelledby="upcoming-heading">
             <h2 id="upcoming-heading" className="mb-4 text-2xl">Upcoming and current</h2>

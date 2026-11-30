@@ -7,7 +7,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { tripHome } from "@/server/booking/access";
 import { listingOf, orderHref, orderReference, orderTasks, type OrderRow } from "@/server/booking/external-trip";
-import { profileDocumentKinds } from "@/server/booking/pickup-prep";
+import { orderDocumentKinds, profileDocumentKinds } from "@/server/booking/pickup-prep";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { Db } from "@/server/vehicles/repository";
 
@@ -48,7 +48,7 @@ export async function paperworkFor(admin: Db, bookings: Pick<BookingLite, "id" |
   const byBooking = new Map<string, DocumentKind[]>();
   for (const b of bookings) byBooking.set(b.id, [...(profile.get(b.customer_id) ?? [])]);
   for (const d of docs ?? []) {
-    if (!(DOCUMENT_KINDS as readonly string[]).includes(d.kind)) continue;
+    if (!d.booking_id || !(DOCUMENT_KINDS as readonly string[]).includes(d.kind)) continue;
     const list = byBooking.get(d.booking_id) ?? [];
     if (!list.includes(d.kind as DocumentKind)) list.push(d.kind as DocumentKind);
     byBooking.set(d.booking_id, list);
@@ -72,7 +72,7 @@ async function taskGroups(admin: Db, bookings: BookingLite[], viewer: "customer"
 async function orderGroups(admin: Db, orders: OrderLite[]): Promise<TaskGroup[]> {
   const now = getNow();
   const upcoming = orders.filter((o) => new Date(o.return_at).getTime() >= now.getTime());
-  const kinds = await profileDocumentKinds(admin, upcoming.map((o) => o.customer_id));
+  const kinds = await orderDocumentKinds(admin, upcoming);
   return upcoming.map((o) => {
     const l = listingOf(o);
     return {
@@ -81,7 +81,7 @@ async function orderGroups(admin: Db, orders: OrderLite[]): Promise<TaskGroup[]>
       vehicle: `${l.year} ${l.make} ${l.model}`,
       pickup: formatDateTime(o.pickup_at, l.timeZone),
       href: `${orderHref(o.id)}#get-ready`,
-      tasks: orderTasks(o, kinds.get(o.customer_id) ?? [], now),
+      tasks: orderTasks(o, kinds.get(o.id) ?? [], now),
     };
   });
 }

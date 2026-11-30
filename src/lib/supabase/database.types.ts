@@ -385,14 +385,14 @@ isOneToOne: true
                   ]
                 },"renter_documents": {
                   Row: {
-                    "booking_id": string,"content_type": string,"id": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at": string,"uploaded_by": string
+                    "booking_id": string | null,"content_type": string,"external_order_id": string | null,"id": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at": string,"uploaded_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booking_id": string,"content_type": string,"id"?: string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at"?: string,"uploaded_by": string
+                    "booking_id"?: string | null,"content_type": string,"external_order_id"?: string | null,"id"?: string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "booking_id"?: string,"content_type"?: string,"id"?: string,"kind"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_at"?: string,"uploaded_by"?: string
+                    "booking_id"?: string | null,"content_type"?: string,"external_order_id"?: string | null,"id"?: string,"kind"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -400,6 +400,12 @@ isOneToOne: true
       columns: ["booking_id"]
 isOneToOne: false
       referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "renter_documents_external_order_id_fkey"
+      columns: ["external_order_id"]
+isOneToOne: false
+      referencedRelation: "external_demo_orders"
       referencedColumns: ["id"]
     }
                   ]

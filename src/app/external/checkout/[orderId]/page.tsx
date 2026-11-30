@@ -7,7 +7,8 @@ import { Notice, PageShell, cardCls } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { accountCheckoutDefaults } from "@/server/booking/checkout-profile";
 import { isOwnFleet } from "@/server/booking/external-trip";
 import type { VehicleListing } from "@/server/search/types";
 
@@ -24,7 +25,7 @@ export default async function ExternalCheckoutPage({ params }: { params: Promise
   const listing = order.listing_snapshot as unknown as VehicleListing;
   const own = isOwnFleet(order);
   const expired = new Date(order.expires_at).getTime() <= getNow().getTime();
-  const { data: profile } = await db.from("profiles").select("display_name, phone").eq("id", user.id).maybeSingle();
+  const account = await accountCheckoutDefaults(createAdminClient(), user);
   return (
     <PageShell title="Checkout" intro={own ? "Confirm the driver and pay with the card on file." : `Review this ${order.provider_name} offer and simulate a Carrus checkout.`}>
       {!own && (
@@ -39,7 +40,9 @@ export default async function ExternalCheckoutPage({ params }: { params: Promise
               orderId={order.id}
               ownFleet={own}
               amountLabel={formatCents(order.total_cents)}
-              initial={{ fieldErrors: {}, values: { contactName: (profile?.display_name ?? "").replace(/ \((CUSTOMER|PARTNER)-\d+\)$/, ""), contactPhone: profile?.phone ?? "", cardExpiry: "", cardZip: "", payWith: "saved" } }}
+              docsOnFile={account.onFile}
+              fromAccount={Boolean(account.contactName || account.contactPhone)}
+              initial={{ fieldErrors: {}, values: { contactName: account.contactName, contactPhone: account.contactPhone, cardExpiry: "", cardZip: "", payWith: "saved" } }}
             />
           )}
         </section>

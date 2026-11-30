@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bookmark, IdCard, KeyRound, LogOut, Palette, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { ArrowUpRight, Bookmark, CreditCard, IdCard, KeyRound, LogOut, Palette, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { deleteSavedSearchAction } from "@/app/actions/account";
 import { logoutAction } from "@/app/actions/auth";
 import { ProfileForm } from "@/components/auth-forms";
@@ -15,6 +15,7 @@ import { getNow } from "@/lib/clock";
 import { getPreferences } from "@/lib/preferences";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { loadProfileDocuments } from "@/server/booking/pickup-prep";
+import { SAVED_DEMO_CARD } from "@/server/payments/simulated";
 import { KNOWN_LOCATIONS } from "@/server/search/location";
 
 export const metadata: Metadata = { title: "Account" };
@@ -22,6 +23,7 @@ export const metadata: Metadata = { title: "Account" };
 const SECTIONS = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "documents", label: "Driver documents", icon: IdCard },
+  { id: "payment", label: "Payment", icon: CreditCard },
   { id: "preferences", label: "Preferences", icon: Palette },
   { id: "saved", label: "Saved searches", icon: Bookmark },
   { id: "access", label: "Access", icon: ShieldCheck },
@@ -133,6 +135,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               timeZone="America/Los_Angeles"
               intro="Every renter needs a valid driver's license and proof of insurance. Save them once here and they count for all of your trips; your host sees them only for your reservations."
             />
+          </Section>
+
+          <Section id="payment" title="Payment">
+            <div className="flex max-w-md items-center gap-4 rounded-2xl border border-accent bg-accent-soft/40 p-4" data-testid="saved-card">
+              <span className="flex h-11 w-16 shrink-0 items-center justify-center rounded-lg bg-night font-display text-sm font-semibold tracking-wide text-snow">VISA</span>
+              <div className="min-w-0">
+                <p className="font-semibold text-gray-900">Visa •••• {SAVED_DEMO_CARD.number.slice(-4)}</p>
+                <p className="text-sm text-gray-600">Card on file · expires {SAVED_DEMO_CARD.expiry} · used by default at checkout</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-gray-600">Checkout is one tap: this card is preselected for every reservation. You can still choose a different card at checkout. Payments on Carrus are simulated; no real card is charged or stored.</p>
           </Section>
 
           <Section id="preferences" title="Preferences">

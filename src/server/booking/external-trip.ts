@@ -5,7 +5,7 @@ import { DOCUMENT_KINDS, DOCUMENT_LABELS, type DocumentKind, type PrepTask } fro
 import type { Tables } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
-import { profileDocumentKinds } from "@/server/booking/pickup-prep";
+import { orderDocumentKinds } from "@/server/booking/pickup-prep";
 import type { VehicleListing } from "@/server/search/types";
 import type { Db } from "@/server/vehicles/repository";
 
@@ -85,7 +85,7 @@ export async function notifyOrderConfirmed(admin: Db, orderId: string): Promise<
   if ((count ?? 0) > 0) return;
   const l = listingOf(order);
   const ref = orderReference(order);
-  const kinds = (await profileDocumentKinds(admin, [order.customer_id])).get(order.customer_id) ?? [];
+  const kinds = (await orderDocumentKinds(admin, [order])).get(order.id) ?? [];
   const stillMissing = DOCUMENT_KINDS.filter((k) => !kinds.includes(k));
   const rows = [
     {
