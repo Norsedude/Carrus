@@ -6,6 +6,7 @@ import { CancelReservation, CancelResult } from "@/components/cancel-reservation
 import { InspectionRecord } from "@/components/inspection-record";
 import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } from "@/components/pickup-prep";
 import { DOCUMENT_KINDS, isPrepState } from "@/lib/pickup-tasks";
+import { ReturnSummary } from "@/components/return-summary";
 import { PriceBreakdownView } from "@/components/price";
 import { TripPlanner } from "@/components/trip-planner";
 import { Suspense } from "react";
@@ -24,7 +25,7 @@ import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { tripMessages } from "@/server/inbox";
-import { getInspections } from "@/server/inspections/service";
+import { getCharges, getInspections } from "@/server/inspections/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
 export const metadata: Metadata = { title: "Trip details" };
@@ -47,13 +48,15 @@ export default async function TripPage({
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const price = b.price_snapshot as unknown as PriceBreakdown;
   const admin = createAdminClient();
-  const [inspections, { data: car }, prep, messages] = await Promise.all([
+  const [inspections, { data: car }, prep, messages, charges] = await Promise.all([
     getInspections(db, admin, b.id),
     admin.from("vehicles").select("latitude, longitude").eq("id", b.vehicle_id).maybeSingle(),
     loadPickupPrep(admin, b),
     tripMessages(admin, { bookingId: b.id }, b.customer_id),
+    getCharges(db, b.id),
   ]);
   const pickup = inspections.find((i) => i.stage === "pickup");
+  const returnRecord = inspections.find((i) => i.stage === "return");
   const now = getNow();
   const preview = previewCancellation(b, "customer", now);
   const freeCancelUntil = preview.allowed && now.getTime() <= preview.freeUntil.getTime() ? formatDateTime(preview.freeUntil, v.timeZone) : null;
@@ -93,6 +96,17 @@ export default async function TripPage({
             </Notice>
           )}
 
+          {b.state === "completed" && returnRecord && (
+            <ReturnSummary
+              rentalTotalCents={b.total_cents}
+              returnedAt={b.returned_at}
+              charges={charges}
+              pickup={pickup}
+              returned={returnRecord}
+              timeZone={v.timeZone}
+              audience="customer"
+            />
+          )}
           <div className={`${cardCls} space-y-4 p-5`}>
             <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={b.state} /></p>
             <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
@@ -131,6 +145,7 @@ export default async function TripPage({
               {b.partner_approved_at && <li>Host approved the request on {formatDateTime(b.partner_approved_at, v.timeZone)}</li>}
               {b.ready_at && <li>Vehicle marked ready for pickup on {formatDateTime(b.ready_at, v.timeZone)}</li>}
               {pickup && <li>Pickup condition check saved on {formatDateTime(pickup.acknowledgedAt, v.timeZone)}</li>}
+              {b.returned_at && <li>Returned and inspected by the host on {formatDateTime(b.returned_at, v.timeZone)}</li>}
               {b.cancelled_at && <li>Cancelled on {formatDateTime(b.cancelled_at, v.timeZone)}</li>}
             </ol>
           </section>

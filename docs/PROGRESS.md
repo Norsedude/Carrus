@@ -5,6 +5,17 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-11-29
 
+### F7 return inspection and fees (2026-11-29, branch `feat/f7-return-inspection`)
+
+Migration `20261201000001_return_inspection.sql`.
+
+- **Return inspection:** on an active reservation the partner clicks **Start return inspection** (`/partner/reservations/[id]/return`), records exterior damage, fuel level and cleanliness with one photo per category (same rules as the pickup check), and sees a live fee preview. The customer's pickup record is shown beside it.
+- **Fees (D-050 to D-052):** fuel $20 per quarter tank below the pickup level; cleaning $50 only if returned Dirty and not already Dirty at pickup (Light dirt is normal wear). Damage is flagged as a change but not priced. Each fee is a `booking_charges` row with its reason and a status (`charged`, `on_hold`, `reversed`) ready for disputes (F8). Charged as a simulated payment row.
+- **After the return:** the reservation becomes Completed with `returned_at`; occupancy is released; the customer gets a notification listing fees and changes. Trip page, confirmation page and partner reservation page show "Completed" or "Completed, fees applied", the changes since pickup, each fee with its reason, and the total charged.
+- **Database function** `record_return_inspection` (server only) checks the verified owning partner, the active state, the pickup record and every photo in one transaction.
+- **Seed:** `seed:sanjay` now adds #1004–#1007 as active reservations with a pickup record (None / Full / Clean) and photos.
+- **Checks:** typecheck, lint, 128 unit tests and production build pass (after rebasing on part 4); all migrations applied in order in an in-memory Postgres with 23 checks of the new function and row-level security; integration tests TC-RA01–04 run in GitHub Actions.
+
 ### Milestone C, part 4: search, checkout and completing a reservation (2026-11-29, `main`)
 
 Migration `20261130000002_order_documents.sql`.
@@ -137,7 +148,7 @@ Last full check run (2026-11-14, after the restyle): lint clean, typecheck clean
 
 ### Not built yet
 
-- Milestone C remainder: return inspection and fee assessment (F7), disputes (F8), payout ledger, admin reports, Sanjay reservations #1004–#1011. (Pickup inspection F6, cancellation and refunds are built.)
+- Milestone C remainder: disputes (F8), payout ledger, admin reports, Sanjay reservations #1008–#1011. (Pickup inspection F6, return inspection and fees F7, cancellation and refunds are built.)
 - Milestone D remainder: Stripe sandbox, admin MFA, transactional email provider (the notifications outbox is ready for it). Hosting is live.
 - CI runs lint, typecheck, unit tests and build (`ci.yml`) and the database integration tests (`integration.yml`) on pull requests and pushes to `main`. Browser tests still run locally only.
 - Mockup alignment: the Figma mockup (see below) was received after the UI was built. Current styling is the provisional default and does **not** match it yet.
@@ -151,7 +162,7 @@ The mockup conflicts with the handoff in several places; see OPEN_QUESTIONS Q-12
 
 ## Next steps (proposed order)
 
-1. Finish Milestone C: return inspection and fees (F7), disputes (F8), payouts.
+1. Finish Milestone C: disputes (F8), payouts.
 2. Milestone D remainder: email provider for the notifications outbox, Stripe sandbox, admin MFA.
 3. Answer the remaining open questions (Q-01, Q-02, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
 
