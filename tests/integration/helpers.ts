@@ -30,3 +30,14 @@ export async function signIn(name: "test.customer" | "test.customer2" | "test.pa
 
 export const at = (local: string) => zonedLocalToUtc(local, "America/Los_Angeles")!;
 export const MATEO = { pickup: at("2026-12-10T10:00"), ret: at("2026-12-13T10:00") };
+
+/** Puts a driver's license and proof of insurance on a user's profile (as the account page does). */
+export async function addProfileDocuments(userId: string, kinds: ("drivers_license" | "insurance")[] = ["drivers_license", "insurance"]) {
+  for (const kind of kinds) {
+    const path = `profiles/${userId}/${kind}-${crypto.randomUUID()}.pdf`;
+    const up = await admin.storage.from("renter-documents").upload(path, new TextEncoder().encode("%PDF-1.4 profile doc"), { contentType: "application/pdf" });
+    if (up.error) throw new Error(`upload ${kind}: ${up.error.message}`);
+    const { error } = await admin.from("profile_documents").upsert({ user_id: userId, kind, storage_path: path, content_type: "application/pdf", size_bytes: 20 }, { onConflict: "user_id,kind" });
+    if (error) throw new Error(`profile document ${kind}: ${error.message}`);
+  }
+}

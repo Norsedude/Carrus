@@ -11,7 +11,8 @@ export const DEFAULT_PICKUP_INSTRUCTIONS =
   "Meet your host at the pickup location at your pickup time. Bring the driver's license you uploaded. " +
   "Before you drive away, walk around the car with the host and take the pickup photos in Carrus; the host hands over the keys after that.";
 
-export type RenterDocument = { kind: DocumentKind; url: string | null; contentType: string; uploadedAt: string };
+/** "booking": uploaded for this reservation. "profile": the renter's saved driver documents, which count for every reservation. */
+export type RenterDocument = { kind: DocumentKind; url: string | null; contentType: string; uploadedAt: string; source: "booking" | "profile" };
 export type Paperwork = {
   agreement: { signerName: string; signedAt: string; version: string } | null;
   documents: RenterDocument[];
@@ -33,31 +34,71 @@ export type PickupPrep = Paperwork & {
   tasks: PrepTask[];
 };
 
-/** Agreement and documents, with ten-minute signed links. Caller must have checked access. */
-export async function loadPaperwork(admin: Db, bookingId: string): Promise<Paperwork> {
-  const [{ data: agreement }, { data: docs }] = await Promise.all([
-    admin.from("rental_agreements").select("signer_name, signed_at, version").eq("booking_id", bookingId).maybeSingle(),
-    admin.from("renter_documents").select("kind, storage_path, content_type, uploaded_at").eq("booking_id", bookingId),
-  ]);
-  const rows = docs ?? [];
+type DocRow = { kind: string; storage_path: string; content_type: string; uploaded_at: string };
+
+async function withSignedUrls(admin: Db, rows: DocRow[], source: RenterDocument["source"]): Promise<RenterDocument[]> {
   const urls = new Map<string, string>();
   if (rows.length) {
     const { data } = await admin.storage.from(RENTER_DOCS_BUCKET).createSignedUrls(rows.map((r) => r.storage_path), SIGNED_URL_SECONDS);
     for (const s of data ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
   }
+  return rows
+    .filter((r): r is DocRow & { kind: DocumentKind } => (DOCUMENT_KINDS as readonly string[]).includes(r.kind))
+    .map((r) => ({ kind: r.kind, url: urls.get(r.storage_path) ?? null, contentType: r.content_type, uploadedAt: r.uploaded_at, source }));
+}
+
+/** The renter's saved driver documents (profile), with ten-minute signed links. Caller must have checked access. */
+export async function loadProfileDocuments(admin: Db, userId: string): Promise<RenterDocument[]> {
+  const { data } = await admin.from("profile_documents").select("kind, storage_path, content_type, uploaded_at").eq("user_id", userId);
+  return withSignedUrls(admin, data ?? [], "profile");
+}
+
+/** Which driver documents each account has saved on its profile. */
+export async function profileDocumentKinds(admin: Db, userIds: string[]): Promise<Map<string, DocumentKind[]>> {
+  const out = new Map<string, DocumentKind[]>();
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return out;
+  const { data } = await admin.from("profile_documents").select("user_id, kind").in("user_id", ids);
+  for (const d of data ?? []) {
+    if (!(DOCUMENT_KINDS as readonly string[]).includes(d.kind)) continue;
+    out.set(d.user_id, [...(out.get(d.user_id) ?? []), d.kind as DocumentKind]);
+  }
+  return out;
+}
+
+/**
+ * Agreement and documents, with ten-minute signed links. A document uploaded
+ * for this reservation wins; otherwise the renter's saved profile document
+ * counts. Caller must have checked access.
+ */
+export async function loadPaperwork(admin: Db, booking: Pick<BookingRow, "id" | "customer_id">): Promise<Paperwork> {
+  const [{ data: agreement }, { data: docs }, profile] = await Promise.all([
+    admin.from("rental_agreements").select("signer_name, signed_at, version").eq("booking_id", booking.id).maybeSingle(),
+    admin.from("renter_documents").select("kind, storage_path, content_type, uploaded_at").eq("booking_id", booking.id),
+    loadProfileDocuments(admin, booking.customer_id),
+  ]);
+  const own = await withSignedUrls(admin, docs ?? [], "booking");
   return {
     agreement: agreement ? { signerName: agreement.signer_name, signedAt: agreement.signed_at, version: agreement.version } : null,
-    documents: rows
-      .filter((r): r is typeof r & { kind: DocumentKind } => (DOCUMENT_KINDS as readonly string[]).includes(r.kind))
-      .map((r) => ({ kind: r.kind, url: urls.get(r.storage_path) ?? null, contentType: r.content_type, uploadedAt: r.uploaded_at })),
+    documents: [...own, ...profile.filter((p) => !own.some((d) => d.kind === p.kind))],
   };
+}
+
+/** Driver documents still missing before this renter may start the trip (pickup check). */
+export async function missingDriverDocuments(admin: Db, booking: Pick<BookingRow, "id" | "customer_id">): Promise<DocumentKind[]> {
+  const [{ data: own }, profile] = await Promise.all([
+    admin.from("renter_documents").select("kind").eq("booking_id", booking.id),
+    profileDocumentKinds(admin, [booking.customer_id]),
+  ]);
+  const have = new Set<string>([...(own ?? []).map((d) => d.kind), ...(profile.get(booking.customer_id) ?? [])]);
+  return DOCUMENT_KINDS.filter((k) => !have.has(k));
 }
 
 /** Everything the post-booking page needs. Caller must have checked access. */
 export async function loadPickupPrep(admin: Db, booking: BookingRow): Promise<PickupPrep> {
   const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
   const [paperwork, { data: car }, { data: partner }, { count: checks }] = await Promise.all([
-    loadPaperwork(admin, booking.id),
+    loadPaperwork(admin, booking),
     admin.from("vehicles").select("latitude, longitude, pickup_instructions").eq("id", booking.vehicle_id).maybeSingle(),
     admin.from("partners").select("id, display_name, kind, verification_status, created_at, owner_user_id").eq("id", booking.partner_id).maybeSingle(),
     admin.from("inspections").select("id", { count: "exact", head: true }).eq("booking_id", booking.id).eq("stage", "pickup"),

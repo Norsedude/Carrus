@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Old build folders moved aside while iCloud Drive locks .next.
+    ".next-old-*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

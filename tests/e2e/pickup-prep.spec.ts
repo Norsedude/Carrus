@@ -43,7 +43,9 @@ test("guest: card on file, trip page, sign and upload, guest inbox, partner revi
   await expect(page.getByTestId("host-card")).toContainText("Verified host");
   await expect(page.getByTestId("pickup-details")).toContainText("San José");
   await expect(page.getByTestId("pickup-instructions")).toContainText("Meet your host");
-  await expect(page.getByRole("link", { name: "Get directions" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  await expect(page.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  await expect(page.getByRole("button", { name: "Directions from my location" })).toBeVisible();
+  await expect(page.getByTestId("trip-messages")).toContainText("Reservation confirmed");
   await expect(page.getByTestId("at-pickup")).toContainText("Show your host the driver's license");
   await expect(page.getByTestId("ready-progress")).toHaveText("0 of 4 done");
   await expect(page.getByTestId("payment-line")).toContainText("Simulated payment of $210.00");

@@ -3,6 +3,21 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
+## Status as of 2026-11-29
+
+### Milestone C, part 3: trips, directions and driver documents (2026-11-29, `main`)
+
+Migration `20261130000001_driver_documents.sql`.
+
+- **Trips tab:** native and Carrus Fleet reservations in one card grid (photo, status, countdown, pickup and return, pickup place, price, open to-dos) with Details and Directions buttons.
+- **Reservation page for Carrus Fleet cars:** the external checkout lands on a full page (car, booking details, documents, pickup and return with instructions, steps at pickup, price and card, trip messages); checkout uses the card on file (D-045). Searching at an airport puts the cars at its rental car center (e.g. "SJC Rental Car Center").
+- **Directions on the pickup map (D-044):** one click routes from the renter's location (or a typed place) and draws the road route, drive time, distance, a leave-by time and turn-by-turn steps; also on native trip pages. Trip cards open the page at #directions and start routing.
+- **Driver documents on the profile (D-043):** required section on Account; counts for every booking and is visible to hosts; inbox task until done; the pickup check is blocked without them.
+- **Inbox:** confirmation and document reminders for every reservation, including Carrus Fleet ones and guests'; a "Messages about this trip" card on trip pages.
+- **Dark mode:** photo captions used `text-white`, which the theme maps to the card color (dark in dark mode); now `text-snow`.
+
+Last full check run (2026-11-29, part 3): lint, typecheck, production build, 112 unit, 60 integration, 31 browser tests, all passed.
+
 ## Status as of 2026-11-28
 
 ### Milestone C, part 2: pickup preparation (2026-11-28, branch `feat/milestone-c`)

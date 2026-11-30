@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { BadgeCheck, CalendarClock, CheckCircle2, Circle, ExternalLink, Fuel, MapPin, Navigation, ShieldCheck } from "lucide-react";
+import { BadgeCheck, CalendarClock, CheckCircle2, Circle, ExternalLink, Fuel, MapPin, ShieldCheck } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { VehicleImage } from "@/components/brand";
+import { PickupDirections } from "@/components/pickup-directions";
 import { AgreementForm, DocumentUpload } from "@/components/pickup-prep-forms";
-import { TripsMap } from "@/components/trips-map";
 import { Badge, btnPrimary, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
-import { DOCUMENT_LABELS, type DocumentKind } from "@/lib/pickup-tasks";
+import { DOCUMENT_KINDS, DOCUMENT_LABELS, type DocumentKind } from "@/lib/pickup-tasks";
 import { AGREEMENT_DISCLAIMER, agreementSections } from "@/lib/rental-agreement";
 import { formatDateTime } from "@/lib/time";
 import type { BookingRow } from "@/server/booking/access";
-import type { PickupPrep } from "@/server/booking/pickup-prep";
+import type { PickupPrep, RenterDocument } from "@/server/booking/pickup-prep";
 import type { VehicleSnapshot } from "@/server/booking/service";
 
 const monthYear = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -54,28 +54,71 @@ export function CarAndHost({ booking, prep }: { booking: BookingRow; prep: Picku
   );
 }
 
-export function PickupDetails({ booking, prep }: { booking: BookingRow; prep: PickupPrep }) {
-  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
-  if (!prep.pickup) return null;
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${prep.pickup.lat},${prep.pickup.lng}`;
+export type PickupPlace = { label: string; lat: number; lng: number; instructions: string; custom?: boolean };
+
+/** Pickup place, times and instructions, with the directions map. */
+export function PickupPanel({ pickup, pickupAt, returnAt, timeZone }: { pickup: PickupPlace; pickupAt: string; returnAt: string; timeZone: string }) {
   return (
     <section className={`${cardCls} p-5 sm:p-6`} aria-labelledby="pickup-heading" data-testid="pickup-details">
       <h2 id="pickup-heading" className="text-2xl">Pickup and return</h2>
-      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="space-y-4 text-sm text-gray-700">
-          <p className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">{prep.pickup.label}</span>Pickup and return at the same place</span></p>
-          <p className="flex gap-2"><CalendarClock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">Pickup {formatDateTime(booking.pickup_at, v.timeZone)}</span>Return by {formatDateTime(booking.return_at, v.timeZone)}</span></p>
+          <p className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">{pickup.label}</span>Pickup and return at the same place</span></p>
+          <p className="flex gap-2"><CalendarClock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span><span className="block font-semibold text-gray-900">Pickup {formatDateTime(pickupAt, timeZone)}</span>Return by {formatDateTime(returnAt, timeZone)}</span></p>
           <div className="rounded-2xl bg-gray-50 p-4" data-testid="pickup-instructions">
-            <p className="mb-1 font-semibold text-gray-900">{prep.pickup.custom ? "Instructions from your host" : "Pickup instructions"}</p>
-            <p className="whitespace-pre-line leading-relaxed">{prep.pickup.instructions}</p>
+            <p className="mb-1 font-semibold text-gray-900">{pickup.custom ? "Instructions from your host" : "Pickup instructions"}</p>
+            <p className="whitespace-pre-line leading-relaxed">{pickup.instructions}</p>
           </div>
-          <a href={directions} target="_blank" rel="noopener noreferrer" className={`${btnPrimary} text-sm`}>
-            <Navigation className="size-4" aria-hidden /> Get directions
-          </a>
         </div>
-        <TripsMap points={[{ lat: prep.pickup.lat, lng: prep.pickup.lng, label: prep.pickup.label, kind: "pickup" }]} className="h-64 lg:h-full lg:min-h-64" />
+        <PickupDirections destination={{ lat: pickup.lat, lng: pickup.lng, label: pickup.label }} pickupAt={pickupAt} timeZone={timeZone} />
       </div>
     </section>
+  );
+}
+
+export function PickupDetails({ booking, prep }: { booking: BookingRow; prep: PickupPrep }) {
+  const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  if (!prep.pickup) return null;
+  return <PickupPanel pickup={prep.pickup} pickupAt={booking.pickup_at} returnAt={booking.return_at} timeZone={v.timeZone} />;
+}
+
+/** Driver's license and insurance saved on the renter's profile (account page, external-source trips). */
+export function DriverDocuments({ documents, timeZone, orderId, intro }: { documents: RenterDocument[]; timeZone: string; orderId?: string; intro?: string }) {
+  const missing = DOCUMENT_KINDS.filter((k) => !documents.some((d) => d.kind === k)).length;
+  return (
+    <div className="space-y-4" data-testid="driver-documents" data-missing={missing}>
+      {intro && <p className="text-sm text-gray-600">{intro}</p>}
+      <ul className="divide-y hairline">
+        {DOCUMENT_KINDS.map((kind) => {
+          const d = documents.find((x) => x.kind === kind);
+          return (
+            <li key={kind} className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0" data-testid="driver-document" data-kind={kind} data-done={d ? "true" : "false"}>
+              <div className="flex min-w-0 gap-3">
+                <TaskIcon done={Boolean(d)} />
+                <div>
+                  <p className="font-semibold text-gray-900">{DOCUMENT_LABELS[kind]} {!d && <span className="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Required</span>}</p>
+                  {d ? (
+                    <p className="text-sm text-emerald-700">
+                      Saved {formatDateTime(d.uploadedAt, timeZone)}
+                      {d.url && (
+                        <>
+                          {" · "}
+                          <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">View <ExternalLink className="size-3" aria-hidden /></a>
+                        </>
+                      )}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-gray-600">{kind === "drivers_license" ? "A clear photo of the front, or a PDF." : "Your insurance card or declarations page (photo or PDF)."}</p>
+                  )}
+                </div>
+              </div>
+              <DocumentUpload scope="profile" orderId={orderId} kind={kind} label={DOCUMENT_LABELS[kind]} hasFile={Boolean(d)} />
+            </li>
+          );
+        })}
+      </ul>
+      <p className="flex items-start gap-2 text-xs text-gray-500"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />Private: only you and the hosts of your reservations can open these, through links that expire after ten minutes.</p>
+    </div>
   );
 }
 
@@ -155,7 +198,7 @@ export function GetReady({
                 <div className="flex flex-wrap items-start gap-3">
                   {doc(t.key) && (
                     <p className="text-sm text-emerald-700">
-                      Uploaded {formatDateTime(doc(t.key)!.uploadedAt, v.timeZone)}
+                      {doc(t.key)!.source === "profile" ? "Saved on your profile" : `Uploaded ${formatDateTime(doc(t.key)!.uploadedAt, v.timeZone)}`}
                       {doc(t.key)!.url && (
                         <>
                           {" · "}
@@ -181,17 +224,52 @@ export function GetReady({
   );
 }
 
-/** What happens at pickup and at return. */
+/** What happens at pickup and at return (native reservations). */
 export function AtPickup({ booking, prep, freeCancelUntil }: { booking: BookingRow; prep: PickupPrep; freeCancelUntil: string | null }) {
   const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
+  return (
+    <PickupSteps
+      locationLabel={v.locationLabel}
+      pickupAt={booking.pickup_at}
+      returnAt={booking.return_at}
+      timeZone={v.timeZone}
+      freeCancelUntil={freeCancelUntil}
+      verifiedHost={prep.host?.verified ?? false}
+      who="host"
+    />
+  );
+}
+
+/** What happens at pickup and at return. */
+export function PickupSteps({
+  locationLabel,
+  pickupAt,
+  returnAt,
+  timeZone,
+  freeCancelUntil,
+  verifiedHost,
+  who,
+}: {
+  locationLabel: string;
+  pickupAt: string;
+  returnAt: string;
+  timeZone: string;
+  freeCancelUntil: string | null;
+  verifiedHost: boolean;
+  /** "host" (peer listing) or "counter" (Carrus Fleet / rental desk). */
+  who: "host" | "counter";
+}) {
+  const person = who === "host" ? "your host" : "the Carrus agent";
   const steps = [
-    `Arrive at ${v.locationLabel} at ${formatDateTime(booking.pickup_at, v.timeZone)}.`,
-    "Show your host the driver's license you uploaded. Only you may drive.",
-    "Walk around the car together and take the pickup photos in Carrus (exterior, fuel gauge, interior). Anything not in your photos can be charged to you.",
+    `Arrive at ${locationLabel} at ${formatDateTime(pickupAt, timeZone)}.`,
+    `Show ${person} the driver's license you uploaded. Only you may drive.`,
+    who === "host"
+      ? "Walk around the car together and take the pickup photos in Carrus (exterior, fuel gauge, interior). Anything not in your photos can be charged to you."
+      : "Walk around the car and photograph any scratches or dents, the fuel gauge and the interior before you leave. Anything not in your photos can be charged to you.",
     "Check the tank is full and note the mileage, then get the keys.",
   ];
   const returning = [
-    `Bring the car back to the same place by ${formatDateTime(booking.return_at, v.timeZone)}.`,
+    `Bring the car back to the same place by ${formatDateTime(returnAt, timeZone)}.`,
     "Refuel to the same level (full) and take your belongings.",
     "Hand back the keys. Late returns can be charged at the hourly rate.",
   ];
@@ -217,8 +295,8 @@ export function AtPickup({ booking, prep, freeCancelUntil }: { booking: BookingR
           {freeCancelUntil ? `Free cancellation until ${freeCancelUntil}.` : "Cancelling now keeps one day's rate."}
         </p>
       </div>
-      {!prep.host?.verified && <p className="mt-3 text-xs text-gray-500">This host is not verified yet.</p>}
-      <p className="mt-4 text-xs text-gray-500">In an emergency call 911. Then tell your host.</p>
+      {!verifiedHost && <p className="mt-3 text-xs text-gray-500">This host is not verified yet.</p>}
+      <p className="mt-4 text-xs text-gray-500">In an emergency call 911. Then tell {who === "host" ? "your host" : "Carrus"}.</p>
     </section>
   );
 }

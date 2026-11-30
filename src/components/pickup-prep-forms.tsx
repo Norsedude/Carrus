@@ -3,7 +3,7 @@
 import { FileText, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { signAgreementAction, uploadRenterDocumentAction, type PrepState } from "@/app/actions/pickup-prep";
+import { signAgreementAction, uploadProfileDocumentAction, uploadRenterDocumentAction, type PrepState } from "@/app/actions/pickup-prep";
 import { btnPrimary, btnSecondary, inputCls } from "@/components/ui";
 import { downscaleImage } from "@/lib/client-image";
 import type { DocumentKind } from "@/lib/pickup-tasks";
@@ -32,8 +32,27 @@ export function AgreementForm({ bookingId, defaultName }: { bookingId: string; d
 
 const PDF_LIMIT = 4_000_000; // Vercel request cap is 4.5 MB.
 
-/** Pick a photo (shrunk in the browser) or a small PDF; uploads right away. */
-export function DocumentUpload({ bookingId, kind, label, hasFile }: { bookingId: string; kind: DocumentKind; label: string; hasFile: boolean }) {
+/**
+ * Pick a photo (shrunk in the browser) or a small PDF; uploads right away.
+ * "booking" saves it for one reservation; "profile" saves it on the renter's
+ * profile, where it counts for every reservation (guests pass the order or
+ * booking made in this browser).
+ */
+export function DocumentUpload({
+  bookingId,
+  orderId,
+  kind,
+  label,
+  hasFile,
+  scope = "booking",
+}: {
+  bookingId?: string;
+  orderId?: string;
+  kind: DocumentKind;
+  label: string;
+  hasFile: boolean;
+  scope?: "booking" | "profile";
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<PrepState>({});
@@ -51,11 +70,12 @@ export function DocumentUpload({ bookingId, kind, label, hasFile }: { bookingId:
       name = "document.jpg";
     }
     const fd = new FormData();
-    fd.set("bookingId", bookingId);
+    if (bookingId) fd.set("bookingId", bookingId);
+    if (orderId) fd.set("orderId", orderId);
     fd.set("kind", kind);
     fd.set("file", blob, name);
     start(async () => {
-      setState(await uploadRenterDocumentAction({}, fd));
+      setState(await (scope === "profile" ? uploadProfileDocumentAction : uploadRenterDocumentAction)({}, fd));
       router.refresh();
     });
     if (input.current) input.current.value = "";

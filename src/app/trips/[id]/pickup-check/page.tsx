@@ -3,9 +3,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PickupCheckForm } from "@/components/inspection-forms";
 import { TripSummary } from "@/components/trip-summary";
-import { PageShell, cardCls, linkCls } from "@/components/ui";
+import { Notice, PageShell, btnPrimary, btnSecondary, cardCls, linkCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
+import { DOCUMENT_LABELS } from "@/lib/pickup-tasks";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getCustomerAccess } from "@/server/booking/access";
+import { missingDriverDocuments } from "@/server/booking/pickup-prep";
 import type { VehicleSnapshot } from "@/server/booking/service";
 
 export const metadata: Metadata = { title: "Pickup condition check" };
@@ -22,6 +25,21 @@ export default async function PickupCheckPage({ params }: { params: Promise<{ id
   const b = access.booking;
   // Not ready yet, or already checked: the trip page explains the current state.
   if (b.state !== "ready_for_pickup") redirect(access.home);
+  // Driver documents are mandatory before the trip can start.
+  const missing = await missingDriverDocuments(createAdminClient(), b);
+  if (missing.length) {
+    return (
+      <PageShell title="Pickup condition check" narrow>
+        <Notice tone="warning" title="Add your driver documents first">
+          <p>Before you can pick up the car, upload your {missing.map((k) => DOCUMENT_LABELS[k].toLowerCase()).join(" and ")}. Your host checks them at pickup.</p>
+          <p className="mt-3 flex flex-wrap gap-2">
+            <Link href={`${access.home}#get-ready`} className={btnPrimary}>Upload for this trip</Link>
+            {access.viewer === "customer" && <Link href="/account#documents" className={btnSecondary}>Save to my profile</Link>}
+          </p>
+        </Notice>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell

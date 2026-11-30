@@ -1,6 +1,6 @@
 import type { ProviderAdapter, ProviderQuery } from "@/server/search/gateway";
 import { nearestMetro } from "@/lib/regional-rates";
-import { offsetByMiles } from "@/server/search/location";
+import { KNOWN_LOCATIONS, distanceMiles, offsetByMiles, type Coordinates } from "@/server/search/location";
 import type { PhotoCredit, VehicleListing } from "@/server/search/types";
 
 // PUBLIC DEMO ADAPTER. Free, open data only. No rental company is scraped or
@@ -179,6 +179,24 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
+/**
+ * Where a catalog car is picked up. Near an airport every car waits at that
+ * airport's rental car center; elsewhere at a stable spot near the search,
+ * named after the nearest known place.
+ */
+export function publicDemoPickup(carId: string, near: Coordinates): { label: string; coordinates: Coordinates } {
+  let nearest: { label: string; coordinates: Coordinates; miles: number } | null = null;
+  for (const place of KNOWN_LOCATIONS) {
+    const miles = distanceMiles(near, place.coordinates);
+    if (!nearest || miles < nearest.miles) nearest = { label: place.label, coordinates: place.coordinates, miles };
+  }
+  const airport = nearest && nearest.miles <= 3 ? /\(([A-Z]{3})\)$/.exec(nearest.label) : null;
+  if (nearest && airport) return { label: `${airport[1]} Rental Car Center`, coordinates: nearest.coordinates };
+  const h = hash(carId);
+  const place = nearest && nearest.miles <= 15 ? nearest.label.replace(/,\s*[A-Z]{2}$/, "") : null;
+  return { label: place ? `Carrus pickup spot, ${place}` : "Carrus pickup spot", coordinates: offsetByMiles(near, 0.8 + (h % 60) / 10, h % 360) };
+}
+
 export function buildPublicDemoListing(
   car: (typeof PUBLIC_DEMO_CATALOG)[number],
   query: Pick<ProviderQuery, "pickupAt" | "returnAt" | "coordinates" | "timeZone">,
@@ -189,7 +207,7 @@ export function buildPublicDemoListing(
   const baseCents = dailyCents * days;
   const feesCents = Math.round(baseCents * 0.12);
   const totalCents = baseCents + feesCents;
-  const h = hash(car.id);
+  const pickup = publicDemoPickup(car.id, query.coordinates);
   return {
     id: `${PUBLIC_DEMO_KEY}:${car.id}`,
     providerKey: PUBLIC_DEMO_KEY,
@@ -207,8 +225,8 @@ export function buildPublicDemoListing(
     seats: car.seats,
     transmission: car.transmission,
     description: `${YEAR} ${car.make} ${car.model}, a real model listed in the NHTSA vehicle database. The price, pickup point and availability are generated for this Carrus demo; this is not a real rental offer.`,
-    locationLabel: "Demo pickup point",
-    coordinates: offsetByMiles(query.coordinates, 0.8 + (h % 60) / 10, h % 360),
+    locationLabel: pickup.label,
+    coordinates: pickup.coordinates,
     timeZone: query.timeZone ?? "America/Los_Angeles",
     distanceMiles: null,
     photoUrl: photo?.url ?? null,

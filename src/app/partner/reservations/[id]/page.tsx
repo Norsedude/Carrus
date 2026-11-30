@@ -40,7 +40,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
   if (!b) notFound();
   const vehicle = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const admin = createAdminClient();
-  const [inspections, paperwork] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b.id)]);
+  const [inspections, paperwork] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b)]);
 
   return (
     <PageShell title={`Reservation ${b.reference}`}>
@@ -77,7 +77,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
                     <span className="font-medium text-gray-900">{DOCUMENT_LABELS[kind]}</span>
                     {d ? (
                       <span className="text-emerald-700">
-                        Uploaded {formatDateTime(d.uploadedAt, vehicle.timeZone)}
+                        {d.source === "profile" ? "On the renter's profile since" : "Uploaded"} {formatDateTime(d.uploadedAt, vehicle.timeZone)}
                         {d.url && <> · <a href={d.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">View</a></>}
                       </span>
                     ) : (

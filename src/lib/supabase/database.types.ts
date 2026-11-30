@@ -123,14 +123,14 @@ isOneToOne: false
                   ]
                 },"external_demo_orders": {
                   Row: {
-                    "confirmed_at": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"customer_id": string,"demo_reference": string | null,"expires_at": string,"id": string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state": string,"total_cents": number
+                    "card_last4": string | null,"confirmed_at": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"customer_id": string,"demo_reference": string | null,"expires_at": string,"id": string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state": string,"total_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id": string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state"?: string,"total_cents": number
+                    "card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id": string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state"?: string,"total_cents": number
                   }
                   Update: {
-                    "confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id"?: string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot"?: NonNullable<Json>,"pickup_at"?: string,"provider_key"?: string,"provider_listing_id"?: string,"provider_name"?: string,"return_at"?: string,"search_lat"?: number,"search_lng"?: number,"search_radius_miles"?: number,"source_url"?: string,"state"?: string,"total_cents"?: number
+                    "card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id"?: string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot"?: NonNullable<Json>,"pickup_at"?: string,"provider_key"?: string,"provider_listing_id"?: string,"provider_name"?: string,"return_at"?: string,"search_lat"?: number,"search_lng"?: number,"search_radius_miles"?: number,"source_url"?: string,"state"?: string,"total_cents"?: number
                   }
                   Relationships: [
                     
@@ -177,14 +177,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"booking_id": string | null,"created_at": string,"email_status": string,"id": string,"kind": string,"link": string | null,"read_at": string | null,"title": string,"user_id": string
+                    "body": string,"booking_id": string | null,"created_at": string,"email_status": string,"external_order_id": string | null,"id": string,"kind": string,"link": string | null,"read_at": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"title": string,"user_id": string
+                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"external_order_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"booking_id"?: string | null,"created_at"?: string,"email_status"?: string,"external_order_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -192,6 +192,12 @@ isOneToOne: false
       columns: ["booking_id"]
 isOneToOne: false
       referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_external_order_id_fkey"
+      columns: ["external_order_id"]
+isOneToOne: false
+      referencedRelation: "external_demo_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -291,6 +297,20 @@ isOneToOne: false
                   }
                   Update: {
                     "active_from"?: string,"formula"?: NonNullable<Json>,"id"?: string,"key"?: string,"label"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profile_documents": {
+                  Row: {
+                    "content_type": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content_type": string,"kind": string,"size_bytes": number,"storage_path": string,"uploaded_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "content_type"?: string,"kind"?: string,"size_bytes"?: number,"storage_path"?: string,"uploaded_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

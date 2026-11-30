@@ -6,6 +6,7 @@ import type { FormState } from "@/app/actions/auth";
 import { getSessionUser } from "@/lib/auth/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { getCustomerAccess } from "@/server/booking/access";
+import { missingDriverDocuments } from "@/server/booking/pickup-prep";
 import { recordPickupCheck } from "@/server/inspections/service";
 import { MESSAGES, PHOTO_CATEGORIES, type PhotoCategory } from "@/server/inspections/rules";
 
@@ -67,6 +68,9 @@ export async function pickupCheckAction(_prev: FormState, form: FormData): Promi
     fuelLevel: text(form, "fuelLevel"),
     cleanliness: text(form, "cleanliness"),
   };
+  if ((await missingDriverDocuments(createAdminClient(), access.booking)).length) {
+    return { tone: "error", message: "Upload your driver's license and proof of insurance before the pickup check.", fieldErrors: {}, values };
+  }
   const photos: Partial<Record<PhotoCategory, File>> = {};
   for (const category of PHOTO_CATEGORIES) {
     const file = form.get(category);

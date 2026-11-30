@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getSessionUser } from "@/lib/auth/session";
 import { readGuestAccess } from "@/lib/guest-access";
 import { DOCUMENT_KINDS, DOCUMENT_LABELS, PAPERWORK_STATES, type DocumentKind } from "@/lib/pickup-tasks";
 import { AGREEMENT_VERSION } from "@/lib/rental-agreement";
@@ -95,15 +96,81 @@ export async function uploadRenterDocumentAction(_prev: PrepState, form: FormDat
   return { tone: "success", message: `${label} ${old ? "replaced" : "uploaded"}.` };
 }
 
-/** Guests have no account session: mark read the messages for bookings made in this browser. */
+/**
+ * Whose profile a driver document goes on: the signed-in account, or (no
+ * session) the guest account behind a booking or order made in this browser.
+ */
+async function documentOwner(form: FormData): Promise<string | null> {
+  const user = await getSessionUser();
+  if (user) return user.id;
+  const guest = await readGuestAccess();
+  const admin = createAdminClient();
+  const orderId = text(form, "orderId");
+  if (orderId && guest.orders.includes(orderId)) {
+    const { data } = await admin.from("external_demo_orders").select("customer_id").eq("id", orderId).maybeSingle();
+    return data?.customer_id ?? null;
+  }
+  const bookingId = text(form, "bookingId");
+  if (bookingId && guest.bookings.includes(bookingId)) {
+    const { data } = await admin.from("bookings").select("customer_id").eq("id", bookingId).maybeSingle();
+    return data?.customer_id ?? null;
+  }
+  return null;
+}
+
+/** Save or replace a driver document on the renter's profile. It counts for every reservation. */
+export async function uploadProfileDocumentAction(_prev: PrepState, form: FormData): Promise<PrepState> {
+  const owner = await documentOwner(form);
+  if (!owner) return { tone: "error", message: "Sign in to save documents to your profile." };
+  const kind = text(form, "kind") as DocumentKind;
+  if (!DOCUMENT_KINDS.includes(kind)) return { tone: "error", message: "Unknown document." };
+  const label = DOCUMENT_LABELS[kind];
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { tone: "error", message: `Choose a photo or PDF of your ${label.toLowerCase()}.` };
+  if (file.size > MAX_DOCUMENT_BYTES) return { tone: "error", message: "That file is larger than 10 MB." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffDocument(bytes.subarray(0, 16));
+  if (!type) return { tone: "error", message: "Use a JPG, PNG, WebP or PDF file." };
+
+  const admin = createAdminClient();
+  const path = `profiles/${owner}/${kind}-${randomUUID()}.${type.ext}`;
+  const { error: uploadError } = await admin.storage.from(RENTER_DOCS_BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
+  if (uploadError) return { tone: "error", message: "The upload failed. Try again." };
+  const { data: old } = await admin.from("profile_documents").select("storage_path").eq("user_id", owner).eq("kind", kind).maybeSingle();
+  const { error } = await admin.from("profile_documents").upsert(
+    { user_id: owner, kind, storage_path: path, content_type: type.mime, size_bytes: file.size, uploaded_at: new Date().toISOString() },
+    { onConflict: "user_id,kind" },
+  );
+  if (error) {
+    await admin.storage.from(RENTER_DOCS_BUCKET).remove([path]);
+    return { tone: "error", message: "We could not save the document. Try again." };
+  }
+  if (old?.storage_path) {
+    const { error: removeError } = await admin.storage.from(RENTER_DOCS_BUCKET).remove([old.storage_path]);
+    if (removeError) console.error("profile document cleanup failed", old.storage_path, removeError.message);
+  }
+  revalidatePath("/account");
+  revalidatePath("/inbox");
+  revalidatePath("/trips", "layout");
+  revalidatePath("/external/confirmation", "layout");
+  return { tone: "success", message: `${label} ${old ? "replaced" : "saved to your profile"}.` };
+}
+
+/** Guests have no account session: mark read the messages for bookings and orders made in this browser. */
 export async function markGuestInboxReadAction() {
-  const ids = (await readGuestAccess()).bookings;
+  const { bookings: ids, orders } = await readGuestAccess();
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
   if (ids.length) {
-    const admin = createAdminClient();
     const { data: bookings } = await admin.from("bookings").select("id, customer_id").in("id", ids);
-    const now = new Date().toISOString();
     await Promise.all(
       (bookings ?? []).map((b) => admin.from("notifications").update({ read_at: now }).eq("booking_id", b.id).eq("user_id", b.customer_id).is("read_at", null)),
+    );
+  }
+  if (orders.length) {
+    const { data: rows } = await admin.from("external_demo_orders").select("id, customer_id").in("id", orders);
+    await Promise.all(
+      (rows ?? []).map((o) => admin.from("notifications").update({ read_at: now }).eq("external_order_id", o.id).eq("user_id", o.customer_id).is("read_at", null)),
     );
   }
   revalidatePath("/", "layout");

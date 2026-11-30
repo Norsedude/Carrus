@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Bell, CheckCircle2, Circle, ClipboardList, KeyRound } from "lucide-react";
+import { ArrowRight, Bell, CheckCircle2, Circle, ClipboardList, IdCard, KeyRound } from "lucide-react";
 import { markNotificationsReadAction } from "@/app/actions/account";
 import { markGuestInboxReadAction } from "@/app/actions/pickup-prep";
 import { PageShell, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
-import { openTaskCount } from "@/lib/pickup-tasks";
+import { DOCUMENT_LABELS, openTaskCount } from "@/lib/pickup-tasks";
 import { formatDateTime } from "@/lib/time";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { loadInbox } from "@/server/inbox";
@@ -37,7 +37,7 @@ export default async function InboxPage() {
     );
   }
 
-  const todo = inbox.groups.reduce((sum, g) => sum + openTaskCount(g.tasks), 0) + inbox.hostTasks.length;
+  const todo = inbox.groups.reduce((sum, g) => sum + openTaskCount(g.tasks), 0) + inbox.hostTasks.length + (inbox.profileMissing.length ? 1 : 0);
   const intro = [todo ? `${todo} to do` : "Nothing to do", inbox.unread ? `${inbox.unread} unread` : "all messages read"].join(" · ");
 
   return (
@@ -49,10 +49,20 @@ export default async function InboxPage() {
           </p>
         )}
 
-        {(inbox.groups.length > 0 || inbox.hostTasks.length > 0) && (
+        {(inbox.groups.length > 0 || inbox.hostTasks.length > 0 || inbox.profileMissing.length > 0) && (
           <section aria-labelledby="todo-heading" data-testid="inbox-tasks">
             <h2 id="todo-heading" className="mb-4 flex items-center gap-2 text-2xl"><ClipboardList className="size-5 text-accent" aria-hidden /> To do</h2>
             <div className="grid gap-4 lg:grid-cols-2">
+              {inbox.profileMissing.length > 0 && (
+                <article className={`${cardCls} flex flex-col border-red-200 p-5`} data-testid="profile-task">
+                  <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-red-700"><IdCard className="size-3.5" aria-hidden /> Required</p>
+                  <h3 className="mt-1 text-lg font-semibold text-gray-900">Add your driver documents</h3>
+                  <p className="text-sm text-gray-600">
+                    Upload your {inbox.profileMissing.map((k) => DOCUMENT_LABELS[k].toLowerCase()).join(" and ")} to your profile. Every renter needs them, and they count for all of your trips.
+                  </p>
+                  <Link href="/account#documents" className={`${btnPrimary} mt-4 self-start text-sm`}>Upload documents <ArrowRight className="size-4" aria-hidden /></Link>
+                </article>
+              )}
               {inbox.groups.map((g) => {
                 const left = openTaskCount(g.tasks);
                 return (

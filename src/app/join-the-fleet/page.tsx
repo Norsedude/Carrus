@@ -85,7 +85,7 @@ export default async function JoinTheFleetPage({ searchParams }: { searchParams:
           {photos.slice(0, 3).map((p, i) => (
             <figure key={p.src} className={`photo-luxe group relative overflow-hidden rounded-2xl ${i === 0 ? "col-span-4 row-span-2 aspect-[4/5] sm:aspect-auto" : "col-span-2 aspect-square"}`}>
               <Image src={p.src} alt={p.label} fill sizes="(min-width: 1024px) 30vw, 60vw" className="object-cover" priority={i === 0} />
-              <figcaption className="absolute inset-x-2 bottom-2 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur">
+              <figcaption className="absolute inset-x-2 bottom-2 rounded-full bg-black/55 px-3 py-1 text-xs text-snow backdrop-blur">
                 {p.label} · {p.rate}
               </figcaption>
             </figure>
@@ -129,7 +129,7 @@ export default async function JoinTheFleetPage({ searchParams }: { searchParams:
               <Reveal as="li" key={p.src} delay={i * 90} className="list-none">
                 <figure className="photo-luxe lift relative aspect-[4/3] overflow-hidden rounded-2xl">
                   <Image src={p.src} alt={p.label} fill sizes="(min-width: 768px) 33vw, 50vw" className="object-cover" />
-                  <figcaption className="absolute inset-x-2 bottom-2 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur">{p.label} · {p.rate}</figcaption>
+                  <figcaption className="absolute inset-x-2 bottom-2 rounded-full bg-black/55 px-3 py-1 text-xs text-snow backdrop-blur">{p.label} · {p.rate}</figcaption>
                 </figure>
               </Reveal>
             ))}

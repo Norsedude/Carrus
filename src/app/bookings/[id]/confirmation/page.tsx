@@ -5,6 +5,7 @@ import { Inbox } from "lucide-react";
 import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
 import { AtPickup, CarAndHost, GetReady, PickupDetails } from "@/components/pickup-prep";
 import { PriceBreakdownView } from "@/components/price";
+import { TripMessages } from "@/components/trip-messages";
 import { Notice, PageShell, StateBadge, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
@@ -16,6 +17,7 @@ import { getCustomerAccess } from "@/server/booking/access";
 import { previewCancellation } from "@/server/booking/cancellation";
 import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
+import { tripMessages } from "@/server/inbox";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
@@ -40,9 +42,10 @@ export default async function ConfirmationPage({ params, searchParams }: { param
   const { booking, viewer } = access;
   const guest = viewer === "guest";
   const admin = createAdminClient();
-  const [{ data: payments }, prep] = await Promise.all([
+  const [{ data: payments }, prep, messages] = await Promise.all([
     admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id),
     loadPickupPrep(admin, booking),
+    tripMessages(admin, { bookingId: booking.id }, booking.customer_id),
   ]);
   const paid = payments?.find((p) => p.state === "succeeded");
   const refunded = payments?.find((p) => p.state === "refunded");
@@ -110,6 +113,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
                   : "No payment is recorded for this reservation (fixture data)."}
               </p>
             </div>
+            <TripMessages messages={messages} timeZone={tz} />
             <div className="flex flex-col gap-2">
               <Link href="/inbox" className={btnSecondary}><Inbox className="size-4" aria-hidden /> Open inbox</Link>
               {guest ? (
