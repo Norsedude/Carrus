@@ -26,6 +26,8 @@ import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { tripMessages } from "@/server/inbox";
 import { getCharges, getInspections } from "@/server/inspections/service";
+import { disputeDeadline, disputeWindowOpen } from "@/server/disputes/rules";
+import { getDisputes, hasOpenDispute } from "@/server/disputes/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
 export const metadata: Metadata = { title: "Trip details" };
@@ -35,10 +37,10 @@ export default async function TripPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ checked?: string; cancel?: string }>;
+  searchParams: Promise<{ checked?: string; cancel?: string; disputed?: string }>;
 }) {
   const { id } = await params;
-  const { checked, cancel } = await searchParams;
+  const { checked, cancel, disputed } = await searchParams;
   const user = await requireUser(`/trips/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await expirePendingRequests();
@@ -48,16 +50,18 @@ export default async function TripPage({
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const price = b.price_snapshot as unknown as PriceBreakdown;
   const admin = createAdminClient();
-  const [inspections, { data: car }, prep, messages, charges] = await Promise.all([
+  const [inspections, { data: car }, prep, messages, charges, disputes] = await Promise.all([
     getInspections(db, admin, b.id),
     admin.from("vehicles").select("latitude, longitude").eq("id", b.vehicle_id).maybeSingle(),
     loadPickupPrep(admin, b),
     tripMessages(admin, { bookingId: b.id }, b.customer_id),
     getCharges(db, b.id),
+    getDisputes(db, b.id),
   ]);
   const pickup = inspections.find((i) => i.stage === "pickup");
   const returnRecord = inspections.find((i) => i.stage === "return");
   const now = getNow();
+  const deadline = disputeDeadline(b.returned_at);
   const preview = previewCancellation(b, "customer", now);
   const freeCancelUntil = preview.allowed && now.getTime() <= preview.freeUntil.getTime() ? formatDateTime(preview.freeUntil, v.timeZone) : null;
   const start = car ? { label: v.locationLabel, lat: car.latitude, lng: car.longitude } : null;
@@ -75,6 +79,9 @@ export default async function TripPage({
         <div className="min-w-0 space-y-5">
           <CancelResult result={cancel} />
           {checked === "1" && pickup && <Notice tone="success">Condition check saved.</Notice>}
+          {disputed && disputes.some((d) => d.reference === disputed) && (
+            <Notice tone="success"><span data-testid="dispute-notice">Dispute #{disputed} submitted</span>. The fee is on hold until a Carrus administrator reviews it.</Notice>
+          )}
           {b.state === "ready_for_pickup" && (
             <Notice tone="success" title="Your vehicle is ready for pickup">
               <p>
@@ -105,10 +112,12 @@ export default async function TripPage({
               returned={returnRecord}
               timeZone={v.timeZone}
               audience="customer"
+              disputes={disputes}
+              dispute={{ href: `/bookings/${b.id}/dispute`, windowOpen: disputeWindowOpen(b.returned_at, now), deadline: deadline ? formatDateTime(deadline.toISOString(), v.timeZone) : null }}
             />
           )}
           <div className={`${cardCls} space-y-4 p-5`}>
-            <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={b.state} /></p>
+            <p className="flex items-center gap-2 text-sm text-gray-700">Status: <span data-testid="trip-status"><StateBadge state={hasOpenDispute(disputes) ? "under_review" : b.state} /></span></p>
             <TripSummary vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
             <p className="text-sm text-gray-700">Driver: {b.contact_name} · {b.contact_phone}</p>
           </div>
@@ -146,6 +155,12 @@ export default async function TripPage({
               {b.ready_at && <li>Vehicle marked ready for pickup on {formatDateTime(b.ready_at, v.timeZone)}</li>}
               {pickup && <li>Pickup condition check saved on {formatDateTime(pickup.acknowledgedAt, v.timeZone)}</li>}
               {b.returned_at && <li>Returned and inspected by the host on {formatDateTime(b.returned_at, v.timeZone)}</li>}
+              {disputes.map((d) => (
+                <li key={d.id}>
+                  Dispute #{d.reference} filed on {formatDateTime(d.createdAt, v.timeZone)}
+                  {d.decidedAt ? `; resolved on ${formatDateTime(d.decidedAt, v.timeZone)}` : ""}
+                </li>
+              ))}
               {b.cancelled_at && <li>Cancelled on {formatDateTime(b.cancelled_at, v.timeZone)}</li>}
             </ol>
           </section>

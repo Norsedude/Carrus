@@ -276,10 +276,10 @@ export async function seedSanjay() {
 /**
  * Test data Table 4: reservations #1001-#1003 for the pickup condition check
  * (TC-PC01 to TC-PC04) and #1004-#1007, already picked up, for the return
- * inspection (TC-RA01 to TC-RA04). Each uses its own 2024 Toyota RAV4 unit (TST-1001 to
- * TST-1003). The units are archived listings, so they never appear in search
- * and the "7 vehicles found" results for TC-FR stay unchanged.
- * #1008-#1011 (disputes) are added with F8.
+ * inspection (TC-RA01 to TC-RA04), and #1008-#1011, already returned with
+ * fees, for disputes (TC-DS01 to TC-DS04). Each uses its own 2024 Toyota RAV4
+ * unit (TST-1001 to TST-1011). The units are archived listings, so they never
+ * appear in search and the "7 vehicles found" results for TC-FR stay unchanged.
  */
 async function seedSanjayReservations(
   customerId: string, partnerId: string, providerId: string,
@@ -293,7 +293,8 @@ async function seedSanjayReservations(
   });
   if (price.totalCents !== 35640) throw new Error("Reservations #1001-#1007 should total $356.40");
   const sanJose = { lat: 37.3382, lng: -121.8863 };
-  const rows: { reference: string; state: "confirmed" | "ready_for_pickup" | "active" }[] = [
+  type Row = { reference: string; state: "confirmed" | "ready_for_pickup" | "active" | "completed"; returnedDaysAgo?: number; openDispute?: boolean };
+  const rows: Row[] = [
     { reference: "#1001", state: "confirmed" },
     { reference: "#1002", state: "ready_for_pickup" },
     { reference: "#1003", state: "ready_for_pickup" },
@@ -301,7 +302,16 @@ async function seedSanjayReservations(
     { reference: "#1005", state: "active" },
     { reference: "#1006", state: "active" },
     { reference: "#1007", state: "active" },
+    // 4-day rentals returned at Fuel 1/2 and Dirty: $40.00 fuel + $50.00 cleaning = $446.40 charged.
+    { reference: "#1008", state: "completed", returnedDaysAgo: 3 },
+    { reference: "#1009", state: "completed", returnedDaysAgo: 3 },
+    { reference: "#1010", state: "completed", returnedDaysAgo: 3, openDispute: true },
+    { reference: "#1011", state: "completed", returnedDaysAgo: 8 },
   ];
+  // The dispute window counts from the real return time, so returned
+  // reservations use dates relative to now rather than the March 2027 dates.
+  const { data: owner } = await db.from("partners").select("owner_user_id").eq("id", partnerId).single();
+  if (!owner) throw new Error("Sanjay partner not found");
   const out: Record<string, string> = {};
   for (const [i, r] of rows.entries()) {
     const code = `TST-${r.reference.slice(1)}`;
@@ -321,18 +331,23 @@ async function seedSanjayReservations(
       pricingPolicyId: protection.id, partnerId, partnerName: "South Bay Fleet (PARTNER-01)",
       bookingMode: "instant", cancellationPolicy: "free_24h",
     };
+    const returned = r.returnedDaysAgo === undefined ? null : new Date(Date.now() - r.returnedDaysAgo * 86_400_000);
+    const start = returned ? new Date(returned.getTime() - 4 * 86_400_000) : pickupAt;
+    const end = returned ?? returnAt;
     const booking = await must(db.from("bookings").insert({
       reference: r.reference, customer_id: customerId, partner_id: partnerId, vehicle_id: vehicle!.id,
-      pickup_at: pickupAt.toISOString(), return_at: returnAt.toISOString(), state: r.state,
+      pickup_at: start.toISOString(), return_at: end.toISOString(), state: r.state,
       total_cents: price.totalCents, price_snapshot: JSON.parse(JSON.stringify(price)), vehicle_snapshot: snapshot,
       contact_name: "Casey Customer", contact_phone: "408-555-0101",
-      ready_at: r.state !== "confirmed" ? new Date().toISOString() : null,
+      ready_at: r.state === "confirmed" ? null : returned ? start.toISOString() : new Date().toISOString(),
+      returned_at: returned?.toISOString() ?? null,
     }).select("id").single(), `reservation ${r.reference}`);
     await must(db.from("occupancy").insert({
       vehicle_id: vehicle!.id, kind: "booking", booking_id: booking!.id,
-      period: `[${pickupAt.toISOString()},${returnAt.toISOString()})`,
+      period: `[${start.toISOString()},${end.toISOString()})`, active: r.state !== "completed",
     }), `reservation ${r.reference} occupancy`);
-    if (r.state === "active") await seedPickupRecord(booking!.id, customerId);
+    if (r.state === "active" || r.state === "completed") await seedPickupRecord(booking!.id, customerId);
+    if (r.state === "completed") await seedReturnWithFees(booking!.id, owner.owner_user_id, customerId, r.openDispute === true);
     out[r.reference] = booking!.id;
   }
   return out;
@@ -360,6 +375,38 @@ async function seedPickupRecord(bookingId: string, customerId: string) {
     await must(db.from("inspection_photos").insert({
       inspection_id: inspection!.id, category, storage_path: path, content_type: "image/jpeg", size_bytes: FIXTURE_JPEG.length,
     }), `pickup photo row ${category}`);
+  }
+}
+
+/**
+ * The partner's return check for a completed fixture reservation (Table 4):
+ * Fuel 1/2 and Dirty against Full and Clean at pickup, so $40.00 fuel and
+ * $50.00 cleaning fees. With openDispute, #D-2001 on the cleaning fee is under
+ * review and that fee is on hold (TC-DS02).
+ */
+async function seedReturnWithFees(bookingId: string, partnerUserId: string, customerId: string, openDispute: boolean) {
+  const inspection = await must(db.from("inspections").insert({
+    booking_id: bookingId, stage: "return", performed_by: partnerUserId, performed_role: "partner",
+    exterior_damage: "None", fuel_level: "1/2", cleanliness: "Dirty",
+  }).select("id").single(), "return inspection");
+  for (const category of ["exterior", "fuel_gauge", "interior"] as const) {
+    const path = `${bookingId}/return/fixture-${category}.jpg`;
+    const uploaded = await db.storage.from("inspection-photos").upload(path, FIXTURE_JPEG, { contentType: "image/jpeg", upsert: true });
+    if (uploaded.error) throw new Error(`return photo ${category}: ${uploaded.error.message}`);
+    await must(db.from("inspection_photos").insert({
+      inspection_id: inspection!.id, category, storage_path: path, content_type: "image/jpeg", size_bytes: FIXTURE_JPEG.length,
+    }), `return photo row ${category}`);
+  }
+  await must(db.from("booking_charges").insert([
+    { booking_id: bookingId, kind: "fuel", amount_cents: 4000, reason: "Fuel level Full at pickup, 1/2 at return: 2 quarter tanks × $20.00" },
+    { booking_id: bookingId, kind: "cleaning", amount_cents: 5000, reason: "Returned Dirty (Clean at pickup)", status: openDispute ? "on_hold" : "charged" },
+  ]), "return fees");
+  if (openDispute) {
+    const { data: cleaning } = await db.from("booking_charges").select("id").eq("booking_id", bookingId).eq("kind", "cleaning").single();
+    await must(db.from("disputes").insert({
+      reference: "D-2001", booking_id: bookingId, charge_id: cleaning!.id, customer_id: customerId,
+      reason: "The interior was clean when I returned it. Please compare the photos.",
+    }), "dispute D-2001");
   }
 }
 
@@ -398,7 +445,7 @@ async function main() {
     console.log(`Seeded Mateo profile${flags.includes("--with-reservation") ? " with RES-TEST-001" : ""}.`);
   } else if (command === "sanjay") {
     await seedSanjay();
-    console.log("Seeded Sanjay profile (search inventory and reservations #1001-#1007; #1008-#1011 come with F8).");
+    console.log("Seeded Sanjay profile (search inventory and reservations #1001-#1011).");
   } else if (command === "demo") {
     await seedDemo();
     console.log("Seeded demo showcase profile (six photographed vehicles in San Jose, available for one year).");

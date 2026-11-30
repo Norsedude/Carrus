@@ -16,6 +16,7 @@ import { requireVerifiedPartner } from "@/lib/auth/partner";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { getCharges, getInspections } from "@/server/inspections/service";
+import { getDisputes, hasOpenDispute } from "@/server/disputes/service";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import { expirePendingRequests } from "@/server/booking/requests";
@@ -41,7 +42,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
   if (!b) notFound();
   const vehicle = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const admin = createAdminClient();
-  const [inspections, paperwork, charges] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b), getCharges(db, b.id)]);
+  const [inspections, paperwork, charges, disputes] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b), getCharges(db, b.id), getDisputes(db, b.id)]);
   const pickupRecord = inspections.find((i) => i.stage === "pickup");
   const returnRecord = inspections.find((i) => i.stage === "return");
 
@@ -54,7 +55,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
         <div className="space-y-4">
           <div className={`${cardCls} space-y-4 p-5`}>
             <p className="flex items-center gap-2 text-sm text-gray-700">
-              Status: <StateBadge state={b.state} />
+              Status: <StateBadge state={hasOpenDispute(disputes) ? "under_review" : b.state} />
             </p>
             <TripSummary vehicle={vehicle} pickupAt={b.pickup_at} returnAt={b.return_at} />
             <p className="text-sm text-gray-700">
@@ -158,6 +159,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
               returned={returnRecord}
               timeZone={vehicle.timeZone}
               audience="partner"
+              disputes={disputes}
             />
           )}
           {inspections.map((inspection) => (
