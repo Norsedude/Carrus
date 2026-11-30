@@ -51,7 +51,9 @@ function ChatForm({ initial, onReset }: { initial: SupportState; onReset: () => 
 
   return (
     <form action={action} noValidate className="space-y-4" data-testid="support-form">
-      <Bubble from="agent">Hi! Tell us what’s going on and a Carrus agent will get back to you by email.</Bubble>
+      <Bubble from="agent">
+        <span className="sm:whitespace-nowrap">Hi! Tell us what’s going on and we’ll reply by email.</span>
+      </Bubble>
 
       {state.message && (
         <Notice tone="error">

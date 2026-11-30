@@ -48,7 +48,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
           <Logo className="logo-invert h-7 w-auto" />
         </Link>
         <nav aria-label="Main" className="order-3 flex w-full flex-wrap items-center gap-x-7 gap-y-1 sm:order-none sm:w-auto sm:flex-1">
-          <NavLink href="/#search" match={["/", "/search", "/vehicles", "/booking", "/checkout"]} className={navLink} activeClassName={navActive}>
+          <NavLink href="/" match={["/", "/search", "/vehicles", "/booking", "/checkout"]} className={navLink} activeClassName={navActive}>
             Search
           </NavLink>
           <CompareNavLink className={navLink} activeClassName={navActive} />
