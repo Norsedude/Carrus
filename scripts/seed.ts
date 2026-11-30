@@ -398,7 +398,7 @@ async function seedReturnWithFees(bookingId: string, partnerUserId: string, cust
     }), `return photo row ${category}`);
   }
   await must(db.from("booking_charges").insert([
-    { booking_id: bookingId, kind: "fuel", amount_cents: 4000, reason: "Fuel level Full at pickup, 1/2 at return: 2 quarter tanks × $20.00" },
+    { booking_id: bookingId, kind: "fuel", amount_cents: 4000, reason: "Fuel level Full at pickup, 1/2 at return: 2 quarter tanks × $20.00", status: "charged" },
     { booking_id: bookingId, kind: "cleaning", amount_cents: 5000, reason: "Returned Dirty (Clean at pickup)", status: openDispute ? "on_hold" : "charged" },
   ]), "return fees");
   if (openDispute) {
