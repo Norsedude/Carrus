@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nearestMetro, US_AVERAGE } from "@/lib/regional-rates";
 import { efficiencyFor, estimateTrip, milesBetween } from "@/lib/trip-costs";
-import { previewCancellation } from "@/server/booking/cancellation";
+import { previewCancellation, previewOrderCancellation } from "@/server/booking/cancellation";
 import { resolveLocation } from "@/server/search/location";
 
 const booking = (state: string, pickupIso: string) => ({ state, pickup_at: pickupIso, total_cents: 24000, price_snapshot: { dailyRateCents: 6000 } });
@@ -23,6 +23,19 @@ describe("cancellation policy (D-034)", () => {
     for (const state of ["active", "completed", "cancelled", "declined"]) {
       expect(previewCancellation(booking(state, "2026-12-05T12:00:00Z"), "customer", now).allowed).toBe(false);
     }
+  });
+});
+
+describe("Carrus Fleet order cancellation (same policy)", () => {
+  const order = (state: string, pickupIso: string) => ({ state, pickup_at: pickupIso, total_cents: 21952, listing_snapshot: { dailyRateCents: 4900 } });
+  it("free 24 hours or more before pickup; inside 24 hours one day's rate is kept", () => {
+    expect(previewOrderCancellation(order("confirmed", "2026-12-02T12:00:00Z"), now)).toMatchObject({ allowed: true, feeCents: 0, refundCents: 21952, free: true });
+    expect(previewOrderCancellation(order("confirmed", "2026-12-02T11:00:00Z"), now)).toMatchObject({ allowed: true, feeCents: 4900, refundCents: 17052, free: false });
+  });
+  it("not once the pickup time has passed, and not twice", () => {
+    expect(previewOrderCancellation(order("confirmed", "2026-12-01T12:00:00Z"), now).allowed).toBe(false);
+    expect(previewOrderCancellation(order("cancelled", "2026-12-05T12:00:00Z"), now).allowed).toBe(false);
+    expect(previewOrderCancellation(order("pending", "2026-12-05T12:00:00Z"), now).allowed).toBe(false);
   });
 });
 

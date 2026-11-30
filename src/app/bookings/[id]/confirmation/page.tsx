@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
-import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
+import { CancelReservation, CancelResult, cancelPanelOpen } from "@/components/cancel-reservation";
 import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } from "@/components/pickup-prep";
 import { PriceBreakdownView } from "@/components/price";
 import { Suspense } from "react";
@@ -133,7 +133,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
               </Suspense>
             )}
             {(live || state === "pending_partner") && state !== "completed" && <AtPickup booking={booking} prep={prep} freeCancelUntil={freeCancelUntil} />}
-            <CancelReservation bookingId={booking.id} back={`/bookings/${booking.id}/confirmation`} preview={preview} timeZone={tz} />
+            <CancelReservation bookingId={booking.id} back={`/bookings/${booking.id}/confirmation`} preview={preview} timeZone={tz} open={cancelPanelOpen(cancel)} />
           </div>
           <aside className="h-fit space-y-4 lg:sticky lg:top-24">
             <div className={`${cardCls} space-y-4 p-5`}>

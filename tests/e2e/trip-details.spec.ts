@@ -120,3 +120,43 @@ test("photo captions stay readable in dark mode", async ({ page }) => {
   const [r, g, b] = (color.match(/\d+/g) ?? []).map(Number);
   expect((r + g + b) / 3).toBeGreaterThan(200);
 });
+
+test("every trip card can be cancelled: Carrus Fleet and Carrus bookings, with the refund shown", async ({ page }) => {
+  fx = await seedMateo(true); // adds RES-TEST-001, a confirmed Carrus booking
+  const order = await fleetOrder();
+  await login(page, "test.customer", "/trips");
+
+  // The Carrus booking's card also has a Cancel button that opens its panel.
+  const native = page.getByTestId("trip-row").filter({ hasText: "RES-TEST-001" });
+  await native.getByTestId("trip-cancel").click();
+  await expect(page).toHaveURL(/cancel=open#cancel$/);
+  await expect(page.getByTestId("cancel-panel")).toHaveAttribute("open", "");
+  await expect(page.getByTestId("cancel-preview")).toContainText("Free cancellation");
+
+  // Carrus Fleet: cancel from the card, free more than 24 hours before pickup.
+  await page.goto("/trips");
+  const card = page.getByTestId("trip-row").filter({ hasText: order.ref });
+  await card.getByRole("link", { name: `Cancel reservation ${order.ref}` }).click();
+  const total = `$${(order.total / 100).toFixed(2)}`;
+  await expect(page.getByTestId("cancel-preview")).toContainText(total);
+  await page.getByRole("button", { name: "Cancel reservation" }).click();
+  await expect(page.getByTestId("cancel-result")).toContainText("Tick the box");
+  await page.getByRole("checkbox", { name: /cannot be undone/ }).check();
+  await page.getByRole("button", { name: "Cancel reservation" }).click();
+  await expect(page.getByTestId("cancel-result")).toContainText("Reservation cancelled");
+  await expect(page.getByRole("heading", { name: "This reservation was cancelled" })).toBeVisible();
+  await expect(page.getByTestId("order-cancelled")).toContainText(`refunded ${total} in full`);
+  await expect(page.getByTestId("refund-lines")).toContainText(total);
+  await expect(page.getByTestId("cancel-panel")).toHaveCount(0);
+  await expect(page.getByTestId("get-ready")).toHaveCount(0);
+  expect((await admin.from("external_demo_orders").select("state").eq("id", order.id).single()).data?.state).toBe("cancelled");
+
+  // It moves to past trips without a Cancel button, and the inbox has the message.
+  await page.goto("/trips");
+  const past = page.locator("section", { has: page.getByRole("heading", { name: "Past and cancelled" }) });
+  const pastCard = past.getByTestId("trip-row").filter({ hasText: order.ref });
+  await expect(pastCard).toContainText("Cancelled");
+  await expect(pastCard.getByTestId("trip-cancel")).toHaveCount(0);
+  await page.goto("/inbox");
+  await expect(page.locator('[data-testid="notification"][data-kind="booking.cancelled"]')).toContainText(`You cancelled ${order.ref}`);
+});

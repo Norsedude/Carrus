@@ -7,7 +7,7 @@ import { ReturnSummary } from "@/components/return-summary";
 import { PriceBreakdownView } from "@/components/price";
 import { TripSummary } from "@/components/trip-summary";
 import { respondToRequestAction } from "@/app/actions/requests";
-import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
+import { CancelReservation, CancelResult, cancelPanelOpen } from "@/components/cancel-reservation";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
 import { previewCancellation } from "@/server/booking/cancellation";
@@ -164,7 +164,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={vehicle.timeZone} />
           ))}
           {b.state !== "pending_partner" && (
-            <CancelReservation as="partner" bookingId={b.id} back={`/partner/reservations/${b.id}`} preview={previewCancellation(b, "partner", getNow())} timeZone={vehicle.timeZone} />
+            <CancelReservation as="partner" bookingId={b.id} back={`/partner/reservations/${b.id}`} preview={previewCancellation(b, "partner", getNow())} timeZone={vehicle.timeZone} open={cancelPanelOpen(cancel)} />
           )}
         </div>
         <aside className={`${cardCls} h-fit p-5`}>

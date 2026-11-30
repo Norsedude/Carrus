@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"external_demo_orders": {
                   Row: {
-                    "card_last4": string | null,"confirmed_at": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"customer_id": string,"demo_reference": string | null,"expires_at": string,"id": string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state": string,"total_cents": number
+                    "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"card_last4": string | null,"confirmed_at": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"customer_id": string,"demo_reference": string | null,"expires_at": string,"id": string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"refund_cents": number | null,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state": string,"total_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id": string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state"?: string,"total_cents": number
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id": string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"refund_cents"?: number | null,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state"?: string,"total_cents": number
                   }
                   Update: {
-                    "card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id"?: string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot"?: NonNullable<Json>,"pickup_at"?: string,"provider_key"?: string,"provider_listing_id"?: string,"provider_name"?: string,"return_at"?: string,"search_lat"?: number,"search_lng"?: number,"search_radius_miles"?: number,"source_url"?: string,"state"?: string,"total_cents"?: number
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"card_last4"?: string | null,"confirmed_at"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"created_at"?: string,"customer_id"?: string,"demo_reference"?: string | null,"expires_at"?: string,"id"?: string,"listing_snapshot"?: NonNullable<Json>,"pickup_at"?: string,"provider_key"?: string,"provider_listing_id"?: string,"provider_name"?: string,"refund_cents"?: number | null,"return_at"?: string,"search_lat"?: number,"search_lng"?: number,"search_radius_miles"?: number,"source_url"?: string,"state"?: string,"total_cents"?: number
                   }
                   Relationships: [
                     
@@ -523,6 +523,9 @@ isOneToOne: false
                            },
 "cancel_booking":
 { Args: { "_actor": string,"_booking": string,"_reason"?: string,"_role": string }; Returns: Json
+                           },
+"cancel_external_order":
+{ Args: { "_actor": string,"_order": string,"_reason"?: string }; Returns: Json
                            },
 "expire_pending_requests":
 { Args: Record<PropertyKey, never>; Returns: number

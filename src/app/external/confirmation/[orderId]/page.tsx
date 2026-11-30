@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BadgeCheck, CalendarDays, CreditCard, ExternalLink, Inbox, MapPin } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { CancelReservation, CancelResult, cancelPanelOpen } from "@/components/cancel-reservation";
 import { VehicleImage } from "@/components/brand";
 import { PhotoCredit } from "@/components/photo-credit";
 import { DriverDocuments, PickupPanel, PickupSteps, ReservationCompletion } from "@/components/pickup-prep";
@@ -17,6 +18,7 @@ import { formatCents } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { getOrderAccess, isOwnFleet, listingOf, orderHostName, orderPickup, orderReference, orderTasks } from "@/server/booking/external-trip";
+import { previewOrderCancellation } from "@/server/booking/cancellation";
 import { loadOrderDocuments } from "@/server/booking/pickup-prep";
 import { tripMessages } from "@/server/inbox";
 
@@ -31,8 +33,9 @@ const lineLabel = (label: string) => label.replace(/\bdemo\s+/gi, "").replace(/^
  * place with directions, what to do at pickup, the price and messages. Open to
  * the order's customer, or the guest whose browser made it.
  */
-export default async function ExternalReservationPage({ params }: { params: Promise<{ orderId: string }> }) {
+export default async function ExternalReservationPage({ params, searchParams }: { params: Promise<{ orderId: string }>; searchParams: Promise<{ cancel?: string }> }) {
   const { orderId } = await params;
+  const { cancel } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) notFound();
   const access = await getOrderAccess(orderId);
   if (!access) {
@@ -46,10 +49,12 @@ export default async function ExternalReservationPage({ params }: { params: Prom
   const tz = l.timeZone;
   const [documents, messages] = await Promise.all([loadOrderDocuments(admin, order), tripMessages(admin, { orderId: order.id }, order.customer_id)]);
   const now = getNow();
-  const tasks = orderTasks(order, documents.map((d) => d.kind), now);
+  const cancelled = order.state === "cancelled";
+  const tasks = cancelled ? [] : orderTasks(order, documents.map((d) => d.kind), now);
   const open = tasks.filter((t) => !t.done).length;
   const done = tasks.length - open;
-  const upcoming = new Date(order.return_at).getTime() >= now.getTime();
+  const upcoming = !cancelled && new Date(order.return_at).getTime() >= now.getTime();
+  const cancelPreview = previewOrderCancellation(order, now);
   const started = new Date(order.pickup_at).getTime() <= now.getTime();
   const ref = orderReference(order);
   const pickup = orderPickup(order);
@@ -59,11 +64,22 @@ export default async function ExternalReservationPage({ params }: { params: Prom
   const freeUntil = new Date(new Date(order.pickup_at).getTime() - 24 * 3_600_000);
   const freeCancelUntil = upcoming && now.getTime() < freeUntil.getTime() ? formatDateTime(freeUntil, tz) : null;
   const facts = [l.vehicleType, `${l.seats} seats`, l.transmission, l.color].filter(Boolean);
-  const title = !upcoming ? "Trip completed" : started ? "Your trip is under way" : "Your reservation is confirmed";
+  const title = cancelled ? "This reservation was cancelled" : !upcoming ? "Trip completed" : started ? "Your trip is under way" : "Your reservation is confirmed";
 
   return (
     <PageShell title={title} eyebrow={`${l.year} ${l.make} ${l.model}`}>
       <div className="space-y-5">
+        <CancelResult result={cancel} />
+        {cancelled && (
+          <Notice tone="info" title={`Reservation ${ref} cancelled`}>
+            <span data-testid="order-cancelled">
+              Cancelled on {formatDateTime(order.cancelled_at ?? order.created_at, tz)}.{" "}
+              {(order.cancellation_fee_cents ?? 0) > 0
+                ? `One day's rate (${formatCents(order.cancellation_fee_cents ?? 0)}) was kept because it was less than 24 hours before pickup, and ${formatCents(order.refund_cents ?? 0)} was refunded to your card (simulated).`
+                : `You were refunded ${formatCents(order.refund_cents ?? order.total_cents)} in full (simulated).`}
+            </span>
+          </Notice>
+        )}
         {upcoming && (
           <Notice tone="success" title={`Reservation ${ref}`}>
             <span data-testid="booking-reference" className="sr-only">{ref}</span>
@@ -113,7 +129,7 @@ export default async function ExternalReservationPage({ params }: { params: Prom
               <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
                 {[
                   ["Reference", ref],
-                  ["Status", !upcoming ? "Completed" : started ? "Under way" : "Confirmed"],
+                  ["Status", cancelled ? "Cancelled" : !upcoming ? "Completed" : started ? "Under way" : "Confirmed"],
                   ["Pickup", formatDateTime(order.pickup_at, tz)],
                   ["Return", formatDateTime(order.return_at, tz)],
                   ["Length", `${days} day${days === 1 ? "" : "s"}`],
@@ -156,6 +172,7 @@ export default async function ExternalReservationPage({ params }: { params: Prom
             {upcoming && !started && (
               <PickupSteps locationLabel={pickup.label} pickupAt={order.pickup_at} returnAt={order.return_at} timeZone={tz} freeCancelUntil={freeCancelUntil} verifiedHost={own} who="counter" />
             )}
+            <CancelReservation orderId={order.id} preview={cancelPreview} timeZone={tz} open={cancelPanelOpen(cancel)} />
           </div>
 
           <aside className="h-fit space-y-4 lg:sticky lg:top-24">
@@ -171,8 +188,16 @@ export default async function ExternalReservationPage({ params }: { params: Prom
                 <CreditCard className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                 <span>Paid {formatCents(order.total_cents)} with Visa •••• {order.card_last4 ?? "4242"}{order.confirmed_at ? ` on ${formatDateTime(order.confirmed_at, tz)}` : ""}.</span>
               </p>
+              {cancelled && (
+                <dl className="space-y-1 text-sm" data-testid="refund-lines">
+                  {(order.cancellation_fee_cents ?? 0) > 0 && (
+                    <div className="flex justify-between gap-3 text-gray-700"><dt>Cancellation fee (one day)</dt><dd className="tabular-nums">{formatCents(order.cancellation_fee_cents ?? 0)}</dd></div>
+                  )}
+                  <div className="flex justify-between gap-3 font-semibold text-gray-900"><dt>Refunded</dt><dd className="tabular-nums">{formatCents(order.refund_cents ?? 0)}</dd></div>
+                </dl>
+              )}
               <ul className="space-y-1.5 text-sm text-gray-600">
-                <li className="flex gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />{own ? (freeCancelUntil ? `Free cancellation until ${freeCancelUntil}.` : "Within 24 hours of pickup, cancelling keeps one day's rate.") : l.cancellationPolicy}</li>
+                <li className="flex gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden />{cancelled ? "Cancelled. Nothing more is due." : own ? (freeCancelUntil ? `Free cancellation until ${freeCancelUntil}.` : "Within 24 hours of pickup, cancelling keeps one day's rate.") : l.cancellationPolicy}</li>
                 <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />Pickup and return at {pickup.label}.</li>
               </ul>
               {!own && /^https:\/\//.test(order.source_url) && (

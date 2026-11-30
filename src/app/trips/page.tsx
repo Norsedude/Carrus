@@ -12,7 +12,8 @@ import { formatCents } from "@/lib/money";
 import { DOCUMENT_KINDS, isPrepState, openTaskCount, prepTasks } from "@/lib/pickup-tasks";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
-import { listingOf, orderHref, orderReference, orderTasks } from "@/server/booking/external-trip";
+import { CANCELLABLE_STATES, previewOrderCancellation } from "@/server/booking/cancellation";
+import { BOOKED_ORDER_STATES, listingOf, orderHref, orderReference, orderTasks } from "@/server/booking/external-trip";
 import { orderDocumentKinds } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
@@ -42,6 +43,8 @@ type Trip = {
   todo: number;
   /** Booked, but the license or insurance is not on file yet (reservation incomplete). */
   docsNeeded: boolean;
+  /** Opens the trip's cancel panel, while it can still be cancelled. */
+  cancelHref: string | null;
   upcoming: boolean;
 };
 
@@ -70,12 +73,12 @@ export default async function TripsPage() {
         const db = await createClient();
         return Promise.all([
           db.from("bookings").select(BOOKING_FIELDS).eq("customer_id", user.id).order("pickup_at", { ascending: true }),
-          db.from("external_demo_orders").select("*").eq("customer_id", user.id).eq("state", "confirmed").order("pickup_at", { ascending: true }),
+          db.from("external_demo_orders").select("*").eq("customer_id", user.id).in("state", BOOKED_ORDER_STATES).order("pickup_at", { ascending: true }),
         ]);
       })()
     : await Promise.all([
         guestIds!.bookings.length ? admin.from("bookings").select(BOOKING_FIELDS).in("id", guestIds!.bookings) : Promise.resolve({ data: [] }),
-        guestIds!.orders.length ? admin.from("external_demo_orders").select("*").in("id", guestIds!.orders).eq("state", "confirmed") : Promise.resolve({ data: [] }),
+        guestIds!.orders.length ? admin.from("external_demo_orders").select("*").in("id", guestIds!.orders).in("state", BOOKED_ORDER_STATES) : Promise.resolve({ data: [] }),
       ]);
   const bookings = data ?? [];
   const orders = orderData ?? [];
@@ -103,17 +106,20 @@ export default async function TripsPage() {
         totalCents: b.total_cents, todo: openTaskCount(tasks),
         docsNeeded: isPrepState(b.state) && (paperwork.docs.get(b.id) ?? []).length < DOCUMENT_KINDS.length,
         upcoming: new Date(b.return_at).getTime() >= nowMs && !DONE.includes(b.state),
+        cancelHref: (CANCELLABLE_STATES as readonly string[]).includes(b.state) ? `${tripHref(b.id)}?cancel=open#cancel` : null,
       };
     }),
     ...orders.map((o): Trip => {
       const l = listingOf(o);
-      const upcoming = new Date(o.return_at).getTime() >= nowMs;
+      const cancelled = o.state === "cancelled";
+      const upcoming = !cancelled && new Date(o.return_at).getTime() >= nowMs;
       return {
-        id: o.id, href: orderHref(o.id), reference: orderReference(o), state: upcoming ? (new Date(o.pickup_at).getTime() <= nowMs ? "active" : "confirmed") : "completed",
+        id: o.id, href: orderHref(o.id), reference: orderReference(o), state: cancelled ? "cancelled" : upcoming ? (new Date(o.pickup_at).getTime() <= nowMs ? "active" : "confirmed") : "completed",
         name: `${l.year} ${l.make} ${l.model}`, make: l.make, model: l.model, vehicleType: l.vehicleType, color: l.color, photoUrl: l.photoUrl,
         pickupAt: o.pickup_at, returnAt: o.return_at, timeZone: l.timeZone, locationLabel: l.locationLabel, coords: l.coordinates,
-        totalCents: o.total_cents, todo: openTaskCount(orderTasks(o, orderDocs.get(o.id) ?? [], now)), upcoming,
-        docsNeeded: new Date(o.pickup_at).getTime() > nowMs && (orderDocs.get(o.id) ?? []).length < DOCUMENT_KINDS.length,
+        totalCents: o.total_cents, todo: cancelled ? 0 : openTaskCount(orderTasks(o, orderDocs.get(o.id) ?? [], now)), upcoming,
+        docsNeeded: !cancelled && new Date(o.pickup_at).getTime() > nowMs && (orderDocs.get(o.id) ?? []).length < DOCUMENT_KINDS.length,
+        cancelHref: previewOrderCancellation(o, now).allowed ? `${orderHref(o.id)}?cancel=open#cancel` : null,
       };
     }),
   ];
@@ -155,6 +161,11 @@ export default async function TripsPage() {
           {t.coords && (
             <Link href={`${t.href}#directions`} className={`${btnPrimary} flex-1 justify-center px-3 text-sm`} data-testid="trip-directions">
               <Navigation className="size-4" aria-hidden /> Directions
+            </Link>
+          )}
+          {t.cancelHref && (
+            <Link href={t.cancelHref} className={`${btnSecondary} justify-center px-3 text-sm text-red-700`} data-testid="trip-cancel" aria-label={`Cancel reservation ${t.reference}`}>
+              Cancel
             </Link>
           )}
         </div>

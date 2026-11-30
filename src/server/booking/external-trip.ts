@@ -22,17 +22,20 @@ const OWN_SOURCES = ["public-demo", "demo-external"];
 
 export const orderHref = (orderId: string) => `/external/confirmation/${orderId}`;
 
-/** The order's customer (signed in), or the guest whose browser made it. Confirmed orders only. */
+/** Orders that are (or were) reservations: confirmed, or cancelled after confirming. */
+export const BOOKED_ORDER_STATES = ["confirmed", "cancelled"];
+
+/** The order's customer (signed in), or the guest whose browser made it. Booked orders only. */
 export async function getOrderAccess(orderId: string): Promise<OrderAccess | null> {
   if (!UUID.test(orderId)) return null;
   const admin = createAdminClient();
   const user = await getSessionUser();
   if (user) {
-    const { data } = await admin.from("external_demo_orders").select("*").eq("id", orderId).eq("customer_id", user.id).eq("state", "confirmed").maybeSingle();
+    const { data } = await admin.from("external_demo_orders").select("*").eq("id", orderId).eq("customer_id", user.id).in("state", BOOKED_ORDER_STATES).maybeSingle();
     if (data) return { order: data, viewer: "customer", actorId: user.id };
   }
   if ((await readGuestAccess()).orders.includes(orderId)) {
-    const { data } = await admin.from("external_demo_orders").select("*").eq("id", orderId).eq("state", "confirmed").maybeSingle();
+    const { data } = await admin.from("external_demo_orders").select("*").eq("id", orderId).in("state", BOOKED_ORDER_STATES).maybeSingle();
     if (data) return { order: data, viewer: "guest", actorId: data.customer_id };
   }
   return null;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { CancelReservation, CancelResult } from "@/components/cancel-reservation";
+import { CancelReservation, CancelResult, cancelPanelOpen } from "@/components/cancel-reservation";
 import { InspectionRecord } from "@/components/inspection-record";
 import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } from "@/components/pickup-prep";
 import { DOCUMENT_KINDS, isPrepState } from "@/lib/pickup-tasks";
@@ -152,7 +152,7 @@ export default async function TripPage({
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={v.timeZone} />
           ))}
-          <CancelReservation bookingId={b.id} back={`/trips/${b.id}`} preview={preview} timeZone={v.timeZone} />
+          <CancelReservation bookingId={b.id} back={`/trips/${b.id}`} preview={preview} timeZone={v.timeZone} open={cancelPanelOpen(cancel)} />
         </div>
         <aside className="h-fit space-y-4 lg:sticky lg:top-24">
           <div className={`${cardCls} p-5`}>

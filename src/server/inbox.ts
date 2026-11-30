@@ -6,7 +6,7 @@ import { DOCUMENT_KINDS, PREP_STATES, prepTasks, type DocumentKind, type PrepTas
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { tripHome } from "@/server/booking/access";
-import { listingOf, orderHref, orderReference, orderTasks, type OrderRow } from "@/server/booking/external-trip";
+import { BOOKED_ORDER_STATES, listingOf, orderHref, orderReference, orderTasks, type OrderRow } from "@/server/booking/external-trip";
 import { orderDocumentKinds, profileDocumentKinds } from "@/server/booking/pickup-prep";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { Db } from "@/server/vehicles/repository";
@@ -25,10 +25,10 @@ export type Inbox = {
 };
 
 type BookingLite = { id: string; reference: string; state: string; pickup_at: string; vehicle_snapshot: unknown; customer_id: string };
-type OrderLite = Pick<OrderRow, "id" | "demo_reference" | "pickup_at" | "return_at" | "listing_snapshot" | "customer_id">;
+type OrderLite = Pick<OrderRow, "id" | "state" | "demo_reference" | "pickup_at" | "return_at" | "listing_snapshot" | "customer_id">;
 
 const NOTE_FIELDS = "id, kind, title, body, link, read_at, created_at";
-const ORDER_FIELDS = "id, demo_reference, pickup_at, return_at, listing_snapshot, customer_id";
+const ORDER_FIELDS = "id, state, demo_reference, pickup_at, return_at, listing_snapshot, customer_id";
 
 const vehicleName = (b: BookingLite) => {
   const v = b.vehicle_snapshot as VehicleSnapshot;
@@ -71,7 +71,7 @@ async function taskGroups(admin: Db, bookings: BookingLite[], viewer: "customer"
 
 async function orderGroups(admin: Db, orders: OrderLite[]): Promise<TaskGroup[]> {
   const now = getNow();
-  const upcoming = orders.filter((o) => new Date(o.return_at).getTime() >= now.getTime());
+  const upcoming = orders.filter((o) => o.state === "confirmed" && new Date(o.return_at).getTime() >= now.getTime());
   const kinds = await orderDocumentKinds(admin, upcoming);
   return upcoming.map((o) => {
     const l = listingOf(o);
@@ -138,7 +138,7 @@ export async function guestBookingsInBrowser(admin: Db): Promise<BookingLite[]> 
 export async function guestOrdersInBrowser(admin: Db): Promise<OrderLite[]> {
   const ids = (await readGuestAccess()).orders;
   if (!ids.length) return [];
-  const { data } = await admin.from("external_demo_orders").select(ORDER_FIELDS).in("id", ids).eq("state", "confirmed");
+  const { data } = await admin.from("external_demo_orders").select(ORDER_FIELDS).in("id", ids).in("state", BOOKED_ORDER_STATES);
   return data ?? [];
 }
 

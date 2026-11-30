@@ -33,3 +33,22 @@ export function previewCancellation(
   const feeCents = late ? Math.min(Math.max(daily, 0), booking.total_cents) : 0;
   return { allowed: true, feeCents, refundCents: Math.max(paidCents - feeCents, 0), free: feeCents === 0, freeUntil };
 }
+
+/**
+ * Carrus Fleet (external) orders: same policy, mirrored by cancel_external_order.
+ * Only a confirmed order whose pickup time has not passed can be cancelled.
+ */
+export function previewOrderCancellation(
+  order: { state: string; pickup_at: string; total_cents: number; listing_snapshot: unknown },
+  now: Date,
+): CancelPreview {
+  if (order.state === "cancelled") return { allowed: false, reason: "This reservation is already cancelled." };
+  if (order.state !== "confirmed") return { allowed: false, reason: "This reservation can no longer be cancelled." };
+  if (now.getTime() >= new Date(order.pickup_at).getTime()) {
+    return { allowed: false, reason: "This trip has started, so it can no longer be cancelled." };
+  }
+  const freeUntil = new Date(new Date(order.pickup_at).getTime() - FREE_CANCEL_HOURS * 3600_000);
+  const daily = Number((order.listing_snapshot as { dailyRateCents?: number } | null)?.dailyRateCents ?? 0);
+  const feeCents = now.getTime() > freeUntil.getTime() ? Math.min(Math.max(daily, 0), order.total_cents) : 0;
+  return { allowed: true, feeCents, refundCents: Math.max(order.total_cents - feeCents, 0), free: feeCents === 0, freeUntil };
+}
