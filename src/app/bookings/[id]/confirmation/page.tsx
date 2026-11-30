@@ -101,7 +101,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
             {isPrepState(state) && <ReservationCompletion missing={DOCUMENT_KINDS.filter((k) => !prep.documents.some((d) => d.kind === k))} />}
             <CarAndHost booking={booking} prep={prep} />
             <GetReady booking={booking} prep={prep} pickupCheckHref={`/trips/${booking.id}/pickup-check`} freeCancelUntil={freeCancelUntil} docScope={guest ? "booking" : "profile"} />
-            {(live || state === "pending_partner") && <PickupDetails booking={booking} prep={prep} />}
+            {(live || state === "pending_partner") && state !== "completed" && <PickupDetails booking={booking} prep={prep} />}
             {(live || state === "pending_partner") && state !== "completed" && prep.pickup && (
               <Suspense fallback={null}>
                 <TripWeather point={prep.pickup} pickupAt={booking.pickup_at} returnAt={booking.return_at} timeZone={tz} placeLabel={prep.pickup.label} />

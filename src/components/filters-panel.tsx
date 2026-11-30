@@ -37,7 +37,7 @@ function AmountField({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="text-sm text-gray-700">{label}</label>
+      <label htmlFor={id} className="whitespace-nowrap text-sm text-gray-700">{label}</label>
       <span className="flex items-center gap-1.5 text-sm text-gray-500">
         {prefix && <span aria-hidden>{prefix}</span>}
         <input

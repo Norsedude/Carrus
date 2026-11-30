@@ -134,6 +134,16 @@ describe("VehicleFilter: Sanjay cases", () => {
     expect(any.ok && radiusParam(any.criteria.radiusMiles)).toBe("any");
     expect(search({ radius: "any" })).toHaveLength(7);
   });
+  it("sorts high to low, newest and most seats; ties go to the cheaper trip", () => {
+    const priciest = ["Transit", "F-150", "Sienna", "CR-V", "RAV4", "Equinox", "Civic"];
+    expect(search({ sort: "daily_desc" })).toEqual(priciest);
+    expect(search({ sort: "total_desc" })).toEqual(priciest);
+    expect(search({ sort: "year_desc" })).toEqual(["RAV4", "Sienna", "CR-V", "Transit", "Equinox", "F-150", "Civic"]);
+    expect(search({ sort: "seats_desc" })).toEqual(["Transit", "Sienna", "Civic", "Equinox", "RAV4", "CR-V", "F-150"]);
+    expect(search({ sort: "distance_asc" })).toEqual(["Civic", "RAV4", "Equinox", "CR-V", "Sienna", "Transit", "F-150"]);
+    // An unknown sort falls back to the lowest total.
+    expect(search({ sort: "bogus" })).toEqual(search({ sort: "total_asc" }));
+  });
   it("filters by make, model and year case-insensitively", () => {
     expect(search({ make: "toyota" })).toEqual(["RAV4", "Sienna"]);
     expect(search({ make: "honda", model: "cr-v", year: "2023" })).toEqual(["CR-V"]);

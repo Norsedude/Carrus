@@ -23,7 +23,15 @@ import { validateSearch, type RawParams } from "@/server/search/validator";
 
 export const metadata: Metadata = { title: "Search results" };
 
-const SORT_CHIPS: Record<SortOption, string> = { total_asc: "Lowest total", daily_asc: "Lowest daily rate", distance_asc: "Closest" };
+const SORT_CHIPS: Record<SortOption, string> = {
+  total_asc: "Lowest total",
+  total_desc: "Highest total",
+  daily_asc: "Lowest daily rate",
+  daily_desc: "Highest daily rate",
+  distance_asc: "Closest",
+  year_desc: "Newest",
+  seats_desc: "Most seats",
+};
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 /** One-off flags that should not stick to links or saved searches. */
 const TRANSIENT = new Set(["page", "saved", "external"]);

@@ -4,13 +4,17 @@ import type { Coordinates } from "@/server/search/location";
 export const VEHICLE_TYPES = ["Sedan", "SUV", "Sports", "Luxury", "Minivan", "Van", "Truck"] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 
-export const SORT_OPTIONS = ["total_asc", "daily_asc", "distance_asc"] as const;
+export const SORT_OPTIONS = ["total_asc", "total_desc", "daily_asc", "daily_desc", "distance_asc", "year_desc", "seats_desc"] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export const SORT_LABELS: Record<SortOption, string> = {
   total_asc: "Trip total: low to high",
+  total_desc: "Trip total: high to low",
   daily_asc: "Daily rate: low to high",
+  daily_desc: "Daily rate: high to low",
   distance_asc: "Distance: nearest first",
+  year_desc: "Year: newest first",
+  seats_desc: "Seats: most first",
 };
 
 export type SearchCriteria = {

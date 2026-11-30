@@ -148,6 +148,14 @@ test.describe("search", () => {
     await expect(page).toHaveURL(/make=Ford/, { timeout: 5000 });
 
     await expect(page.getByTestId("listed-by").first()).toContainText("Listed by");
+
+    const sorts = page.getByRole("navigation", { name: "Sort results" });
+    for (const name of ["Lowest total", "Highest total", "Lowest daily rate", "Highest daily rate", "Closest", "Newest", "Most seats"]) {
+      await expect(sorts.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await sorts.getByRole("link", { name: "Highest total", exact: true }).click();
+    await expect(page).toHaveURL(/sort=total_desc/);
+    await expect(sorts.getByRole("link", { name: "Highest total", exact: true })).toHaveAttribute("aria-current", "true");
   });
 });
 
