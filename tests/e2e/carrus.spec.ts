@@ -254,6 +254,12 @@ test.describe("booking", () => {
     await page.getByRole("link", { name: "Continue to checkout" }).click();
     await expect(page).toHaveURL(/\/checkout\//);
     await expect(page.getByTestId("checkout-documents")).toContainText("After you book, upload your driver's license and proof of insurance");
+    // Sample driver details are filled in; the email is unique to this checkout.
+    await expect(page.getByTestId("contact-sample")).toBeVisible();
+    await expect(page.getByLabel("Full name")).toHaveValue("John Doe");
+    await expect(page.getByLabel("Mobile phone")).toHaveValue("408-555-0123");
+    await expect(page.getByLabel("Email")).toHaveValue(/^john\.doe\.[0-9a-f]{8}@example\.com$/);
+    await page.getByLabel("Email").fill("");
     await page.getByRole("button", { name: /Pay \$210\.00 and reserve/ }).click();
     await expect(page.getByText("Enter the email for your confirmation")).toBeVisible();
     expect(await bookingCount()).toBe(0);

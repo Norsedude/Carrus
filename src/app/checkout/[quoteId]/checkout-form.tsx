@@ -62,6 +62,11 @@ export function CheckoutForm({
           </p>
         )}
         {guest && (
+          <p className="flex items-center gap-2 text-sm text-gray-600" data-testid="contact-sample">
+            <UserRoundCheck className="size-4 text-accent" aria-hidden /> Sample driver details are filled in so you can book right away. Replace them with your own if you like.
+          </p>
+        )}
+        {guest && (
           <Field
             label="Email"
             name="guestEmail"

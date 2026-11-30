@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { SAMPLE_CONTACT_NAME, SAMPLE_CONTACT_PHONE } from "@/lib/sample-contact";
 import { accountCheckoutDefaults } from "@/server/booking/checkout-profile";
 import { isOwnFleet } from "@/server/booking/external-trip";
 import type { VehicleListing } from "@/server/search/types";
@@ -42,7 +43,7 @@ export default async function ExternalCheckoutPage({ params }: { params: Promise
               amountLabel={formatCents(order.total_cents)}
               docsOnFile={account.onFile}
               fromAccount={Boolean(account.contactName || account.contactPhone)}
-              initial={{ fieldErrors: {}, values: { contactName: account.contactName, contactPhone: account.contactPhone, cardExpiry: "", cardZip: "", payWith: "saved" } }}
+              initial={{ fieldErrors: {}, values: { contactName: account.contactName || SAMPLE_CONTACT_NAME, contactPhone: account.contactPhone || SAMPLE_CONTACT_PHONE, cardExpiry: "", cardZip: "", payWith: "saved" } }}
             />
           )}
         </section>

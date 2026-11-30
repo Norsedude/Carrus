@@ -8,6 +8,7 @@ import { PageShell, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/server";
+import { SAMPLE_CONTACT_NAME, SAMPLE_CONTACT_PHONE, sampleGuestEmail } from "@/lib/sample-contact";
 import { accountCheckoutDefaults } from "@/server/booking/checkout-profile";
 import { getQuoteView } from "@/server/booking/service";
 
@@ -45,11 +46,11 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
               idempotencyKey: randomUUID(),
               fieldErrors: {},
               values: {
-                contactName: account?.contactName ?? "",
-                contactPhone: account?.contactPhone ?? "",
+                contactName: account?.contactName || SAMPLE_CONTACT_NAME,
+                contactPhone: account?.contactPhone || SAMPLE_CONTACT_PHONE,
                 cardExpiry: "",
                 cardZip: "",
-                guestEmail: "",
+                guestEmail: user ? "" : sampleGuestEmail(),
                 payWith: "saved",
               },
             }}

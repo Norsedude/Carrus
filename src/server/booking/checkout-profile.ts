@@ -1,4 +1,5 @@
 import "server-only";
+import { SAMPLE_CONTACT_NAME, SAMPLE_CONTACT_PHONE } from "@/lib/sample-contact";
 import { profileDocumentKinds } from "@/server/booking/pickup-prep";
 import type { Db } from "@/server/vehicles/repository";
 
@@ -24,7 +25,8 @@ export async function accountCheckoutDefaults(admin: Db, user: { id: string; ema
 export async function fillProfileGaps(admin: Db, userId: string, name: string, phone: string): Promise<void> {
   const { data: profile } = await admin.from("profiles").select("display_name, phone").eq("id", userId).maybeSingle();
   const update: { display_name?: string; phone?: string } = {};
-  if (phone && phone !== profile?.phone) update.phone = phone;
-  if (name && !profile?.display_name?.trim()) update.display_name = name;
+  // The prefilled sample details are never saved as the renter's own.
+  if (phone && phone !== SAMPLE_CONTACT_PHONE && phone !== profile?.phone) update.phone = phone;
+  if (name && name !== SAMPLE_CONTACT_NAME && !profile?.display_name?.trim()) update.display_name = name;
   if (Object.keys(update).length) await admin.from("profiles").update(update).eq("id", userId);
 }

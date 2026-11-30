@@ -55,6 +55,11 @@ export function DemoCheckoutForm({
           </p>
         )}
         {guest && (
+          <p className="flex items-center gap-2 text-sm text-gray-600" data-testid="contact-sample">
+            <UserRoundCheck className="size-4 text-accent" aria-hidden /> Sample driver details are filled in so you can book right away. Replace them with your own if you like.
+          </p>
+        )}
+        {guest && (
           <Field label="Email" name="guestEmail" type="email" autoComplete="email" defaultValue={state.values.guestEmail} error={e.guestEmail} hint="Your confirmation and trip details are saved to this email. No account needed." />
         )}
         <Field label="Full name" name="contactName" autoComplete="name" defaultValue={state.values.contactName} error={e.contactName} />

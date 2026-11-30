@@ -6,6 +6,7 @@ import { Notice, PageShell, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
+import { SAMPLE_CONTACT_NAME, SAMPLE_CONTACT_PHONE, sampleGuestEmail } from "@/lib/sample-contact";
 import { freshExternalListing } from "@/server/booking/external-demo";
 import { isOwnFleet } from "@/server/booking/external-trip";
 import { ensureLocation } from "@/server/search/geocode";
@@ -55,7 +56,17 @@ export default async function GuestExternalCheckoutPage({ searchParams }: { sear
             guest={offer}
             ownFleet={own}
             amountLabel={formatCents(listing.price.totalCents)}
-            initial={{ fieldErrors: {}, values: { contactName: user?.displayName ?? "", contactPhone: "", cardExpiry: "", cardZip: "", guestEmail: user?.email ?? "", payWith: "saved" } }}
+            initial={{
+              fieldErrors: {},
+              values: {
+                contactName: user?.displayName || SAMPLE_CONTACT_NAME,
+                contactPhone: SAMPLE_CONTACT_PHONE,
+                cardExpiry: "",
+                cardZip: "",
+                guestEmail: user?.email || sampleGuestEmail(),
+                payWith: "saved",
+              },
+            }}
           />
         </section>
         <CheckoutSummary listing={listing} pickupAt={criteria.pickupAt} returnAt={criteria.returnAt} ownFleet={own} sourceUrl={listing.sourceUrl} />
