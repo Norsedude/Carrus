@@ -85,6 +85,7 @@ For the new external demo checkout, follow [docs/PARTNER_FEEDS.md](docs/PARTNER_
 5. Sign in as `test.admin@carrus.test` to approve the new listing or a Join the Fleet application.
 6. Pickup condition check (TC-PC01 to TC-PC04): run `npm run seed:sanjay`. As `test.partner@carrus.test`, open reservation #1001 from the partner dashboard, click **Prepare vehicle**, tick both boxes and click **Confirm ready**. As `test.customer@carrus.test`, open **Trips**, then #1002, click **Start condition check**, choose the three values, add a JPG or PNG for each photo, tick the confirmation and click **Submit**.
 7. Return inspection and fees (TC-RA01 to TC-RA04): after `npm run seed:sanjay`, as `test.partner@carrus.test` open active reservation #1004 or #1005, click **Start return inspection**, choose the three values (for TC-RA02: None, 1/2, Dirty), add a photo for each category and click **Submit return inspection**. The reservation shows Completed with any fees; as `test.customer@carrus.test` the trip shows the same fees and both sets of photos.
+8. Disputes (TC-DS01 to TC-DS04): after `npm run seed:sanjay`, as `test.customer@carrus.test` open **Trips**, then #1008, click **Dispute a charge**, choose **Cleaning fee $50.00**, type a reason and click **Submit** (#1011 shows the button disabled: the 7-day window has ended). As `test.admin@carrus.test` open **Administration**, then **Open disputes**, then #D-2001, compare the pickup and return photos, choose **Reverse charge**, type a reason and click **Confirm**.
 
 To follow the written test cases (TC-S01, TC-B01 and so on) exactly, load their data first with `npm run seed:mateo`, then search **SJC**, Dec 10 2026 10:00 to Dec 13 2026 10:00.
 
@@ -115,7 +116,7 @@ The integration and browser tests load the `seed:mateo` data. Run `npm run seed:
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` after a schema change |
 | `npm run seed:demo` | Reset, then seed six photographed showcase vehicles in San Jose, available for a year |
 | `npm run seed:mateo` | Reset, then seed four SJC vehicles. Add `-- --with-reservation` for RES-TEST-001 |
-| `npm run seed:sanjay` | Reset, then seed seven San Jose vehicles (January 2027 dates) and reservations #1001–#1003 for the pickup condition check (TC-PC) and active #1004–#1007 for the return inspection (TC-RA) |
+| `npm run seed:sanjay` | Reset, then seed seven San Jose vehicles (January 2027 dates) and reservations #1001–#1003 for the pickup condition check (TC-PC), active #1004–#1007 for the return inspection (TC-RA) and completed #1008–#1011 for disputes (TC-DS) |
 | `npm run test:reset` | Remove all app data and fixture accounts |
 
 Seed and reset commands refuse to run unless the Supabase host is in `TEST_DATABASE_ALLOWLIST` and `APP_ENV` is `development` or `test`.

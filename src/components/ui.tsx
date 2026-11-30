@@ -132,6 +132,8 @@ const STATE_LABELS: Record<string, string> = {
   ready_for_pickup: "Ready for pickup",
   active: "Active",
   completed: "Completed",
+  under_review: "Under review",
+  resolved: "Resolved",
   declined: "Declined",
   expired: "Expired",
   cancelled: "Cancelled",
@@ -150,9 +152,9 @@ export function stateLabel(state: string): string {
   return STATE_LABELS[state] ?? state;
 }
 export function StateBadge({ state }: { state: string }) {
-  const tone = ["confirmed", "published", "verified", "active", "completed", "ready_for_pickup"].includes(state)
+  const tone = ["confirmed", "published", "verified", "active", "completed", "ready_for_pickup", "resolved"].includes(state)
     ? "green"
-    : ["pending_partner", "awaiting_payment", "pending_review", "pending", "draft", "paused"].includes(state)
+    : ["pending_partner", "awaiting_payment", "pending_review", "pending", "draft", "paused", "under_review"].includes(state)
       ? "amber"
       : "neutral";
   return <Badge tone={tone}>{stateLabel(state)}</Badge>;

@@ -3,7 +3,17 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
-## Status as of 2026-11-29
+## Status as of 2026-11-30
+
+### F8 disputes (2026-11-30, branch `feat/f8-disputes`)
+
+Migration `20261203000001_disputes.sql`.
+
+- **Filing (D-054, D-055):** on a completed trip with return fees the customer clicks **Dispute a charge** (`/bookings/[id]/dispute`, works for signed-in customers and guests), picks one fee and gives a reason of at least 10 characters. Allowed within 7 days of the return; after that the button is disabled with "The 7-day dispute window has ended". The fee goes On hold, the trip shows **Under review**, and every administrator gets an inbox notice. References are #D-2001, #D-2002, … (one more than the highest).
+- **Resolving (D-056):** Administration → **Open disputes** (`/admin/disputes`) lists open and recent decisions. The review page shows the claim, both inspection records with photos and the fees; the admin picks **Reverse charge** (simulated refund) or **Keep charge**, with a reason of at least 10 characters. The decision, reason, admin and time are stored on the dispute and in the audit log; customer and partner are notified. "Total charged" excludes reversed and on-hold fees (e.g. $446.40 to $396.40).
+- **Database functions:** `file_dispute` (server only, checks the customer, window, reason and that the fee was not disputed before) and `resolve_dispute` (signed-in admin only). Both in one transaction with the fee status change.
+- **Seed:** `seed:sanjay` adds #1008–#1011 (completed, Fuel 1/2 and Dirty at return, $446.40 charged), #D-2001 under review on #1010, and #1011 returned 8 days ago.
+- **Checks:** typecheck, lint, 140 unit tests and production build pass; all 13 migrations applied in order in an in-memory Postgres with 29 checks of the dispute functions and row-level security; integration tests TC-DS01–04 run in GitHub Actions.
 
 ### F7 return inspection and fees (2026-11-29, branch `feat/f7-return-inspection`)
 
@@ -148,7 +158,7 @@ Last full check run (2026-11-14, after the restyle): lint clean, typecheck clean
 
 ### Not built yet
 
-- Milestone C remainder: disputes (F8), payout ledger, admin reports, Sanjay reservations #1008–#1011. (Pickup inspection F6, return inspection and fees F7, cancellation and refunds are built.)
+- Milestone C remainder: payout ledger, admin reports. (Pickup inspection F6, return inspection and fees F7, disputes F8, cancellation and refunds are built.)
 - Milestone D remainder: Stripe sandbox, admin MFA, transactional email provider (the notifications outbox is ready for it). Hosting is live.
 - CI runs lint, typecheck, unit tests and build (`ci.yml`) and the database integration tests (`integration.yml`) on pull requests and pushes to `main`. Browser tests still run locally only.
 - Mockup alignment: the Figma mockup (see below) was received after the UI was built. Current styling is the provisional default and does **not** match it yet.
@@ -162,7 +172,7 @@ The mockup conflicts with the handoff in several places; see OPEN_QUESTIONS Q-12
 
 ## Next steps (proposed order)
 
-1. Finish Milestone C: disputes (F8), payouts.
+1. Finish Milestone C: payouts.
 2. Milestone D remainder: email provider for the notifications outbox, Stripe sandbox, admin MFA.
 3. Answer the remaining open questions (Q-01, Q-02, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
 

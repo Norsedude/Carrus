@@ -39,7 +39,10 @@ Levels: U = `tests/unit`, I = `tests/integration`, E = `tests/e2e` (real browser
 | TC-RA02 | #1005 returned at 1/2 tank and Dirty: fuel $40.00 + cleaning $50.00, total charged $446.40, both records and fees visible to customer and partner only | Pass (logic, unit + in-memory Postgres 2026-11-29); I written, runs in CI | U, I |
 | TC-RA03 | notes.pdf and big.jpg refused on the return form; nothing stored, no fee | Pass (logic only); I written, runs in CI | U, I |
 | TC-RA04 | Blank fuel level and missing photos refused with both messages | Pass (logic only); I written, runs in CI | U, I |
-| TC-DS01–04 | Disputes | Not built | Milestone C |
+| TC-DS01 | Customer disputes the $50.00 cleaning fee on #1008: "Dispute #D-2002 submitted", fee On hold, status Under review, admin notified | Pass (logic, unit + in-memory Postgres 2026-11-30); I written, runs in CI | U, I (`tests/integration/disputes.test.ts`) |
+| TC-DS02 | Admin reverses #D-2001 on #1010: fee reversed, total $446.40 to $396.40, Resolved, customer notified, decision logged with admin and time | Pass (logic, in-memory Postgres 2026-11-30); I written, runs in CI | I |
+| TC-DS03 | Blank and "short" reasons refused with "Enter a reason (at least 10 characters)."; no dispute created | Pass (logic, unit + in-memory Postgres); I written, runs in CI | U, I |
+| TC-DS04 | #1011 returned 8 days ago: button disabled, "The 7-day dispute window has ended", no dispute possible | Pass (logic, unit + in-memory Postgres); I written, runs in CI | U, I |
 | TC-PR01 | Preconfirmation correct, no booking side effect | Pass | E |
 | TC-PR02 | Stale availability blocks | Pass | I, E |
 | TC-PR03 | Login retains selection | Pass | E |

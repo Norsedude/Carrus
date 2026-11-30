@@ -141,6 +141,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"disputes": {
+                  Row: {
+                    "booking_id": string,"charge_id": string,"created_at": string,"customer_id": string,"decided_at": string | null,"decided_by": string | null,"decision": string | null,"decision_reason": string | null,"id": string,"reason": string,"reference": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"charge_id": string,"created_at"?: string,"customer_id": string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string | null,"decision_reason"?: string | null,"id"?: string,"reason": string,"reference": string,"status"?: string
+                  }
+                  Update: {
+                    "booking_id"?: string,"charge_id"?: string,"created_at"?: string,"customer_id"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string | null,"decision_reason"?: string | null,"id"?: string,"reason"?: string,"reference"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "disputes_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "disputes_charge_id_fkey"
+      columns: ["charge_id"]
+isOneToOne: true
+      referencedRelation: "booking_charges"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"external_demo_orders": {
                   Row: {
                     "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"card_last4": string | null,"confirmed_at": string | null,"contact_name": string | null,"contact_phone": string | null,"created_at": string,"customer_id": string,"demo_reference": string | null,"expires_at": string,"id": string,"listing_snapshot": NonNullable<Json>,"pickup_at": string,"provider_key": string,"provider_listing_id": string,"provider_name": string,"refund_cents": number | null,"return_at": string,"search_lat": number,"search_lng": number,"search_radius_miles": number,"source_url": string,"state": string,"total_cents": number
@@ -556,8 +582,14 @@ isOneToOne: false
 "record_pickup_inspection":
 { Args: { "_actor": string,"_booking": string,"_cleanliness": string,"_exterior_damage": string,"_fuel_level": string,"_photos": Json }; Returns: string
                            },
+"file_dispute":
+{ Args: { "_actor": string,"_booking": string,"_charge_kind": string,"_reason": string }; Returns: Json
+                           },
 "record_return_inspection":
 { Args: { "_actor": string,"_booking": string,"_cleanliness": string,"_exterior_damage": string,"_fuel_level": string,"_photos": Json }; Returns: Json
+                           },
+"resolve_dispute":
+{ Args: { "_decision": string,"_dispute": string,"_reason": string }; Returns: Json
                            },
 "respond_to_booking":
 { Args: { "_approve": boolean,"_booking": string,"_reason"?: string }; Returns: Json

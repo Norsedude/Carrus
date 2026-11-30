@@ -23,6 +23,8 @@ import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { tripMessages } from "@/server/inbox";
 import { getCharges, getInspections } from "@/server/inspections/service";
+import { disputeDeadline, disputeWindowOpen } from "@/server/disputes/rules";
+import { getDisputes, hasOpenDispute } from "@/server/disputes/service";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 
@@ -34,9 +36,9 @@ export const metadata: Metadata = { title: "Your reservation" };
  * those forms; refreshing never creates anything. Open to the booking's
  * customer, or the guest who booked in this browser (signed cookie).
  */
-export default async function ConfirmationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancel?: string; checked?: string }> }) {
+export default async function ConfirmationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancel?: string; checked?: string; disputed?: string }> }) {
   const { id } = await params;
-  const { cancel, checked } = await searchParams;
+  const { cancel, checked, disputed } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await expirePendingRequests();
   const access = await getCustomerAccess(id);
@@ -49,12 +51,13 @@ export default async function ConfirmationPage({ params, searchParams }: { param
   const admin = createAdminClient();
   // Guests have no session, so the booking was already authorized above by
   // getCustomerAccess; the privileged client reads its records.
-  const [{ data: payments }, prep, messages, inspections, charges] = await Promise.all([
+  const [{ data: payments }, prep, messages, inspections, charges, disputes] = await Promise.all([
     admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id).order("created_at"),
     loadPickupPrep(admin, booking),
     tripMessages(admin, { bookingId: booking.id }, booking.customer_id),
     getInspections(admin, admin, booking.id),
     getCharges(admin, booking.id),
+    getDisputes(admin, booking.id),
   ]);
   const returnRecord = inspections.find((i) => i.stage === "return");
   const paid = payments?.find((p) => p.state === "succeeded");
@@ -65,6 +68,8 @@ export default async function ConfirmationPage({ params, searchParams }: { param
   const v = booking.vehicle_snapshot as unknown as VehicleSnapshot;
   const tz = v.timeZone;
   const now = getNow();
+  const deadline = disputeDeadline(booking.returned_at);
+  const deadlineLabel = deadline ? formatDateTime(deadline.toISOString(), tz) : null;
   const preview = previewCancellation(booking, "customer", now, paid?.amount_cents ?? 0);
   const freeCancelUntil = preview.allowed && now.getTime() <= preview.freeUntil.getTime() ? formatDateTime(preview.freeUntil, tz) : null;
   const open = openTaskCount(prep.tasks);
@@ -75,6 +80,9 @@ export default async function ConfirmationPage({ params, searchParams }: { param
       <div className="space-y-5">
         <CancelResult result={cancel} />
         {checked === "1" && prep.pickupChecked && <Notice tone="success">Pickup photos saved. Enjoy your trip.</Notice>}
+        {disputed && disputes.some((d) => d.reference === disputed) && (
+          <Notice tone="success"><span data-testid="dispute-notice">Dispute #{disputed} submitted</span>. The fee is on hold until a Carrus administrator reviews it.</Notice>
+        )}
         {state === "cancelled" && (
           <Notice tone="warning" title={`Reservation ${booking.reference}`}>
             <span data-testid="booking-reference" className="sr-only">{booking.reference}</span>
@@ -118,6 +126,8 @@ export default async function ConfirmationPage({ params, searchParams }: { param
                   returned={returnRecord}
                   timeZone={tz}
                   audience="customer"
+                  disputes={disputes}
+                  dispute={{ href: `/bookings/${booking.id}/dispute`, windowOpen: disputeWindowOpen(booking.returned_at, now), deadline: deadlineLabel }}
                 />
                 {inspections.map((inspection) => (
                   <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={tz} />
@@ -137,7 +147,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
           </div>
           <aside className="h-fit space-y-4 lg:sticky lg:top-24">
             <div className={`${cardCls} space-y-4 p-5`}>
-              <p className="flex items-center gap-2 text-sm text-gray-700">Status: <StateBadge state={booking.state} /></p>
+              <p className="flex items-center gap-2 text-sm text-gray-700">Status: <span data-testid="trip-status"><StateBadge state={hasOpenDispute(disputes) ? "under_review" : booking.state} /></span></p>
               <p className="text-sm text-gray-700">Driver: {booking.contact_name} · {booking.contact_phone}</p>
               <PriceBreakdownView price={booking.price_snapshot as unknown as PriceBreakdown} heading="Price you agreed to" />
               <p className="text-sm text-gray-700" data-testid="payment-line">

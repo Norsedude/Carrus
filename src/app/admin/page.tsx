@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { reviewListingAction, reviewPartnerAction } from "@/app/actions/partner";
-import { Notice, PageShell, btnDanger, btnPrimary, cardCls, inputCls } from "@/components/ui";
+import { Notice, PageShell, btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "@/components/ui";
 import { requireRole } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +46,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   await requireRole("admin", "/admin");
   const { result, detail } = await searchParams;
   const db = await createClient();
-  const [{ data: partners }, { data: listings }, { data: audit }] = await Promise.all([
+  const [{ data: partners }, { data: listings }, { data: audit }, { count: openDisputes }] = await Promise.all([
     db
       .from("partners")
       .select("id, display_name, kind, created_at, partner_applications (contact_email, contact_phone, fleet_size, notes)")
@@ -57,10 +58,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .eq("lifecycle_status", "pending_review")
       .order("created_at"),
     db.from("audit_events").select("id, action, target_type, reason, created_at").order("id", { ascending: false }).limit(15),
+    db.from("disputes").select("id", { count: "exact", head: true }).eq("status", "under_review"),
   ]);
 
   return (
-    <PageShell title="Administration" intro="Verify Rental Partners and review listings before they become public.">
+    <PageShell title="Administration" intro="Verify Rental Partners, review listings before they become public, and resolve fee disputes.">
       <div className="space-y-8">
         {result === "partner" && <Notice tone="success">Partner application updated.</Notice>}
         {result === "listing" && <Notice tone="success">Listing review recorded.</Notice>}
@@ -69,6 +71,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {detail}
           </Notice>
         )}
+
+        <section aria-labelledby="disputes-heading" className={`${cardCls} flex flex-wrap items-center justify-between gap-3 p-4`}>
+          <h2 id="disputes-heading" className="text-lg font-semibold text-gray-900">
+            Disputes under review ({openDisputes ?? 0})
+          </h2>
+          <Link href="/admin/disputes" className={(openDisputes ?? 0) > 0 ? btnPrimary : btnSecondary} data-testid="open-disputes">Open disputes</Link>
+        </section>
 
         <section aria-labelledby="partners-heading">
           <h2 id="partners-heading" className="mb-3 text-lg font-semibold text-gray-900">
@@ -152,8 +161,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>
 
         <Notice title="Not built yet">
-          Disputes and evidence review, account moderation, fee policy versions, payouts and transaction reports are not
-          available yet. Administrator multi-factor sign-in must be set up before any public use.
+          Account moderation, fee policy versions, payouts and transaction reports are not available yet. Administrator multi-factor sign-in must be set up before any public use.
         </Notice>
       </div>
     </PageShell>
