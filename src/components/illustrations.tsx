@@ -5,45 +5,90 @@
 type Props = { className?: string };
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/** Winding road with a pickup pin: "search where you need a car". */
+/** Small side-view car centered on (x, y), about 27 wide. Shared by the step drawings. */
+function MiniCar({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <path d="M-13 6 L-11 -2 Q-10 -5 -6 -5 L-3 -10 H5 L9 -5 Q12 -5 13 -2 L14 6 Z" {...stroke} fill="var(--c-card)" />
+      <circle cx={-7} cy={7} r={3.2} fill="currentColor" />
+      <circle cx={8} cy={7} r={3.2} fill="currentColor" />
+    </g>
+  );
+}
+
+/** Step 1, Search: a map with your pickup pin, cars nearby and a trip date. */
 export function RoadArt({ className = "" }: Props) {
   return (
     <svg viewBox="0 0 160 120" className={className} aria-hidden>
-      <path d="M20 112 C 40 80, 110 92, 92 62 S 70 26, 128 10" {...stroke} strokeWidth={14} className="text-gray-200" />
-      <path d="M20 112 C 40 80, 110 92, 92 62 S 70 26, 128 10" {...stroke} strokeDasharray="5 7" className="text-gray-500" />
-      <circle cx="114" cy="44" r="14" fill="var(--c-accent-soft)" stroke="currentColor" strokeWidth={1.6} />
-      <path d="M114 70 L104 50 a12 12 0 1 1 20 0 Z" fill="var(--c-accent)" />
-      <circle cx="114" cy="42" r="4" fill="var(--c-card)" />
-      <path d="M10 112 H150" {...stroke} className="text-gray-300" />
+      <rect x="12" y="10" width="136" height="100" rx="12" {...stroke} fill="var(--c-card)" />
+      <path d="M12 46 H148 M12 82 H148 M52 10 V110 M108 10 V110" {...stroke} strokeLinecap="butt" strokeWidth={5} className="text-gray-200" />
+      <MiniCar x={31} y={28} />
+      <MiniCar x={128} y={68} />
+      <MiniCar x={31} y={98} />
+      <rect x="108" y="16" width="30" height="26" rx="5" {...stroke} fill="var(--c-accent-soft)" />
+      <path d="M108 25 H138 M116 12 V19 M130 12 V19" {...stroke} />
+      <circle cx="117" cy="32" r="1.6" fill="currentColor" />
+      <circle cx="123" cy="32" r="1.6" fill="currentColor" />
+      <circle cx="129" cy="32" r="1.6" fill="currentColor" />
+      <path d="M80 70 L69 52 a13 13 0 1 1 22 0 Z" fill="var(--c-accent)" />
+      <circle cx="80" cy="44" r="4.5" fill="var(--c-card)" />
     </svg>
   );
 }
 
-/** Itemized receipt: "the real total, up front". */
+/** Step 2, Compare: three cars side by side with prices, the lowest total picked out. */
 export function ReceiptArt({ className = "" }: Props) {
+  const cards = [32, 80, 128];
+  const prices = [3, 1, 2]; // "$$$", "$", "$$": the middle car is the lowest total
   return (
     <svg viewBox="0 0 160 120" className={className} aria-hidden>
-      <path d="M48 10 H112 V110 L104 104 L96 110 L88 104 L80 110 L72 104 L64 110 L56 104 L48 110 Z" {...stroke} fill="var(--c-card)" fillOpacity={1} />
-      <path d="M60 30 H100 M60 44 H92 M60 58 H96" {...stroke} className="text-gray-400" />
-      <path d="M60 78 H100" {...stroke} />
-      <rect x="60" y="84" width="40" height="10" rx="2" fill="var(--c-accent)" />
-      <circle cx="122" cy="30" r="12" {...stroke} fill="var(--c-accent-soft)" />
-      <path d="M117 30 l4 4 l7 -8" {...stroke} />
+      {cards.map((cx, i) => {
+        const best = i === 1;
+        return (
+          <g key={cx}>
+            <rect
+              x={cx - 20}
+              y="14"
+              width="40"
+              height="92"
+              rx="8"
+              {...stroke}
+              fill="var(--c-card)"
+              {...(best ? { stroke: "var(--c-accent)", strokeWidth: 2.6 } : {})}
+            />
+            <MiniCar x={cx} y={38} />
+            <path d={`M${cx - 12} 58 H${cx + 12} M${cx - 12} 66 H${cx + 6}`} {...stroke} className="text-gray-400" />
+            <rect x={cx - 14} y="78" width="28" height="16" rx="4" fill={best ? "var(--c-accent)" : "currentColor"} className={best ? undefined : "text-gray-300"} />
+            <text x={cx} y="89.5" textAnchor="middle" fontSize="10" fontWeight="700" fontFamily="system-ui, sans-serif" fill={best ? "var(--c-accent-contrast)" : "currentColor"}>
+              {"$".repeat(prices[i])}
+            </text>
+          </g>
+        );
+      })}
+      <circle cx="98" cy="14" r="10" fill="var(--c-accent)" />
+      <path d="M93 14 l3.4 3.4 l6 -7" {...stroke} stroke="var(--c-accent-contrast)" strokeWidth={2.2} />
     </svg>
   );
 }
 
-/** Car key with tag: "reserve your exact car". */
+/** Step 3, Reserve: the exact car, its key, and a confirmed booking. */
 export function KeyArt({ className = "" }: Props) {
   return (
     <svg viewBox="0 0 160 120" className={className} aria-hidden>
-      <rect x="30" y="34" width="42" height="56" rx="14" {...stroke} fill="var(--c-card)" />
-      <circle cx="51" cy="52" r="6" fill="var(--c-accent)" />
-      <path d="M44 70 H58 M44 78 H58" {...stroke} className="text-gray-400" />
-      <path d="M72 62 H128 V72 H120 V80 H112 V72 H100" {...stroke} />
-      <path d="M30 50 C 14 46, 12 22, 30 18 L44 22" {...stroke} className="text-gray-500" />
-      <path d="M118 22 L140 30 L134 48 L112 40 Z" {...stroke} fill="var(--c-accent-soft)" />
-      <circle cx="120" cy="30" r="2.5" fill="currentColor" />
+      <path d="M10 106 H150" {...stroke} className="text-gray-300" />
+      <path d="M20 92 L24 78 Q26 72 34 70 L52 66 L64 52 Q66 49 70 49 H98 Q102 49 105 52 L117 67 L126 71 Q132 73 132 79 V92 Z" {...stroke} fill="var(--c-card)" />
+      <path d="M54 66 L65 54 H81 V66 Z M86 66 V54 H98 L109 66 Z" {...stroke} fill="var(--c-accent-soft)" />
+      <rect x="124" y="76" width="8" height="6" rx="2" fill="var(--c-accent)" />
+      <circle cx="46" cy="94" r="10" fill="currentColor" />
+      <circle cx="46" cy="94" r="4" fill="var(--c-card)" />
+      <circle cx="108" cy="94" r="10" fill="currentColor" />
+      <circle cx="108" cy="94" r="4" fill="var(--c-card)" />
+      <circle cx="22" cy="26" r="8" {...stroke} fill="var(--c-card)" />
+      <path d="M30 26 H58 M48 26 V33 M55 26 V32" {...stroke} />
+      <rect x="92" y="8" width="56" height="36" rx="8" {...stroke} fill="var(--c-card)" />
+      <path d="M92 20 H148 V16 a8 8 0 0 0 -8 -8 H100 a8 8 0 0 0 -8 8 Z" fill="var(--c-accent)" />
+      <circle cx="120" cy="33" r="8" {...stroke} fill="var(--c-accent-soft)" />
+      <path d="M116 33 l3 3 l6 -7" {...stroke} />
     </svg>
   );
 }
