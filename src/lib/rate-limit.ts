@@ -13,6 +13,7 @@ export const LIMITS = {
   guestCheckout: { limit: 20, windowSeconds: 3600 },
   linkPreview: { limit: 30, windowSeconds: 600 },
   saveSearch: { limit: 40, windowSeconds: 3600 },
+  support: { limit: 5, windowSeconds: 3600 },
   api: { limit: 120, windowSeconds: 60 },
 } as const;
 export type LimitName = keyof typeof LIMITS;

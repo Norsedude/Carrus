@@ -443,6 +443,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"support_requests": {
+                  Row: {
+                    "created_at": string,"email": string,"id": string,"message": string,"name": string,"status": string,"ticket_number": number,"topic": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"id"?: string,"message": string,"name": string,"status"?: string,"ticket_number"?: never,"topic": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"id"?: string,"message"?: string,"name"?: string,"status"?: string,"ticket_number"?: never,"topic"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_roles": {
                   Row: {
                     "granted_at": string,"role": string,"user_id": string

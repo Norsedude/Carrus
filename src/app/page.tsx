@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { GarageArt, KeyArt, ReceiptArt, RoadArt } from "@/components/illustrations";
+import { SupportSection } from "@/components/support-section";
 import { Reveal } from "@/components/reveal";
 import { SearchForm } from "@/components/search-form";
 import { SourcesMarquee } from "@/components/sources-marquee";
@@ -25,8 +26,8 @@ function defaultTrip() {
 }
 
 const STEPS = [
-  { art: RoadArt, title: "Search", body: "Where and when you need a car." },
-  { art: ReceiptArt, title: "Compare", body: "Real totals, fees included." },
+  { art: RoadArt, title: "Search", body: "Enter where and when. See cars near you." },
+  { art: ReceiptArt, title: "Compare", body: "Side-by-side totals, fees included." },
   { art: KeyArt, title: "Reserve", body: "Book the exact car you picked." },
 ];
 
@@ -153,6 +154,10 @@ export default async function HomePage() {
               <GarageArt className="hidden h-44 w-60 text-snow md:block" />
             </div>
           </section>
+        </Reveal>
+
+        <Reveal>
+          <SupportSection />
         </Reveal>
       </div>
     </main>

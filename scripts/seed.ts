@@ -87,7 +87,7 @@ async function clearInspectionPhotos() {
 export async function reset() {
   assertSafeTarget();
   const tables = [
-    "notifications", "saved_searches", "external_demo_orders",
+    "notifications", "saved_searches", "support_requests", "external_demo_orders",
     "payments", "booking_attempts", "occupancy", "bookings", "quotes",
     "availability_windows", "vehicle_photos", "vehicles", "partner_applications", "partners",
   ] as const;

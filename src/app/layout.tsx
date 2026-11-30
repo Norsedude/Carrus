@@ -120,6 +120,7 @@ function Footer() {
     { href: "/trips", label: "Trips" },
     { href: "/account", label: "My account" },
     { href: "/join-the-fleet", label: "Join the fleet" },
+    { href: "/#support", label: "Help and support" },
   ];
   return (
     <footer className="mt-24 bg-night text-snow">
