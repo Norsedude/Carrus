@@ -244,7 +244,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                   <span data-testid="availability">Choose different dates, or go back to the results for other vehicles.</span>
                 </Notice>
               )}
-              {isPublic && <CompareToggle id={row.id} name={`${row.make} ${row.model}`} pickup={pickup} ret={ret} location={locationText} />}
+              {isPublic && <CompareToggle id={row.id} name={`${row.make} ${row.model}`} pickup={pickup} ret={ret} location={locationText} summary />}
             </div>
           )}
         </aside>

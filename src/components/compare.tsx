@@ -118,12 +118,61 @@ export function compareHref(state: Trip): string {
   return qs ? `/compare?${qs}` : "/compare";
 }
 
+/** Keyboard key shown next to an action (decorative; the element carries aria-keyshortcuts). */
+export function Kbd({ children, tone = "light" }: { children: string; tone?: "light" | "dark" }) {
+  return (
+    <kbd
+      aria-hidden
+      className={`ml-1 inline-flex min-w-5 items-center justify-center rounded-md border px-1.5 font-sans text-[0.7rem] font-semibold leading-5 ${
+        tone === "dark" ? "border-snow/40 text-snow/80" : "border-current/40 opacity-70"
+      }`}
+    >
+      {children}
+    </kbd>
+  );
+}
+
+const COMPARE_KEY = "c";
+/** Keys typed into a text box are typing, not shortcuts. Checkboxes and buttons are fine (Compare stays focused after ticking). */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  return target instanceof HTMLInputElement && !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(target.type);
+}
+
+/**
+ * Press C anywhere (outside a text box) to open the comparison of the cars
+ * you ticked. Mounted once in the site header.
+ */
+export function CompareHotkey() {
+  const state = useCompare();
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== COMPARE_KEY) return;
+      if (isTyping(e.target) || pathname === "/compare" || searchIds(state.ids).length === 0) return;
+      e.preventDefault();
+      router.push(compareHref(state));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state, router, pathname]);
+  return null;
+}
+
 /** Header link with the live count. */
 export function CompareNavLink({ className, activeClassName }: { className: string; activeClassName: string }) {
   const state = useCompare();
   const active = usePathname() === "/compare";
   return (
-    <Link href={compareHref(state)} className={`${className} ${active ? activeClassName : ""}`} aria-current={active ? "page" : undefined}>
+    <Link
+      href={compareHref(state)}
+      className={`${className} ${active ? activeClassName : ""}`}
+      aria-current={active ? "page" : undefined}
+      aria-keyshortcuts="C"
+      title="Compare the cars you ticked (shortcut: C)"
+    >
       Compare
       <span
         className="ml-1.5 inline-flex min-w-5 justify-center rounded-full bg-accent px-1.5 text-[0.68rem] font-bold tracking-normal text-accent-contrast transition-colors"
@@ -144,6 +193,7 @@ export function CompareToggle({
   location,
   variant = "inline",
   snapshot,
+  summary = false,
 }: {
   id: string;
   name: string;
@@ -152,6 +202,8 @@ export function CompareToggle({
   location: string;
   variant?: "inline" | "overlay";
   snapshot?: CompareSnapshot;
+  /** Once ticked, list the picked cars with a button to the comparison (vehicle page). */
+  summary?: boolean;
 }) {
   const state = useCompare();
   const [message, setMessage] = useState("");
@@ -207,6 +259,47 @@ export function CompareToggle({
       <p role="status" className={`mt-1 text-xs font-medium empty:hidden ${overlay ? "rounded-lg bg-[#fafafa]/95 px-2 py-1 text-[#6b5016]" : "text-amber-800"}`}>
         {message}
       </p>
+      {summary && selected && <CompareSummary state={state} searchHref={`/search?${new URLSearchParams({ location, pickup, return: ret })}`} />}
+    </div>
+  );
+}
+
+/** The cars ticked so far, with the way to the comparison and back to the results for more. */
+function CompareSummary({ state, searchHref }: { state: CompareState; searchHref: string }) {
+  const picks = searchIds(state.ids);
+  const remove = (id: string) => write({ ...state, ids: state.ids.filter((x) => x !== id) });
+  return (
+    <div className="mt-3 rounded-2xl border hairline p-4 page-enter" data-testid="compare-summary">
+      <p className="text-sm font-semibold text-gray-900">
+        In your comparison <span className="font-normal text-gray-600">· {picks.length} of {MAX_COMPARE}</span>
+      </p>
+      <ul className="mt-2 space-y-1">
+        {picks.map((id) => (
+          <li key={id} className="flex items-center justify-between gap-2 text-sm text-gray-800">
+            <span className="truncate">{state.names[id] ?? "Selected vehicle"}</span>
+            <button
+              type="button"
+              onClick={() => remove(id)}
+              className="rounded-full p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-accent"
+              aria-label={`Remove ${state.names[id] ?? "vehicle"} from compare`}
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Link href={compareHref(state)} className={`${btnPrimary} mt-3 w-full`} aria-keyshortcuts="C" data-testid="compare-go">
+        <Columns3 className="size-4" aria-hidden /> Compare {picks.length} vehicle{picks.length === 1 ? "" : "s"}
+        <Kbd>C</Kbd>
+      </Link>
+      {picks.length < MAX_COMPARE && (
+        <p className="mt-2 text-center text-sm text-gray-600">
+          {picks.length < 2 ? "Pick at least one more car. " : ""}
+          <Link href={searchHref} className="font-medium text-gray-900 underline underline-offset-4 hover:text-accent">
+            Add {picks.length < 2 ? "cars" : "one more"} from the results
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -240,8 +333,9 @@ export function CompareTray() {
               <Columns3 className="size-4" aria-hidden /> Compare here
             </button>
             {searchIds(state.ids).length > 0 && (
-              <Link href={compareHref(state)} className={`${btnSecondary} !border-snow/40 !text-snow hover:!border-snow hover:!bg-transparent`}>
+              <Link href={compareHref(state)} className={`${btnSecondary} !border-snow/40 !text-snow hover:!border-snow hover:!bg-transparent`} aria-keyshortcuts="C">
                 Compare {state.ids.length} vehicle{state.ids.length === 1 ? "" : "s"}
+                <Kbd tone="dark">C</Kbd>
               </Link>
             )}
           </div>

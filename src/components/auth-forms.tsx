@@ -52,7 +52,10 @@ export function SignupForm({ next }: { next: string }) {
     <form action={action} noValidate className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <Message state={state} />
-      <Field label="Your name" name="displayName" autoComplete="name" defaultValue={state.values.displayName} error={state.fieldErrors.displayName} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="First name" name="firstName" autoComplete="given-name" defaultValue={state.values.firstName} error={state.fieldErrors.firstName} />
+        <Field label="Last name" name="lastName" autoComplete="family-name" defaultValue={state.values.lastName} error={state.fieldErrors.lastName} />
+      </div>
       <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={state.values.email} error={state.fieldErrors.email} />
       <Field label="Password" name="password" type="password" autoComplete="new-password" error={state.fieldErrors.password} hint="At least 8 characters." />
       <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>{pending ? "Creating account…" : "Create account"}</button>

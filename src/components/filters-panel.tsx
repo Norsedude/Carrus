@@ -121,7 +121,14 @@ export function FiltersPanel({
   const rejectedSeats = useRef(false);
 
   useEffect(() => {
-    if (pending) form.current?.requestSubmit();
+    if (!pending) return;
+    form.current?.requestSubmit();
+    // New results start at the top of the page. The sidebar is sticky (a
+    // drawer on phones), so the filter being edited stays in view and focused.
+    if (window.scrollY > 0) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    }
   }, [pending]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 

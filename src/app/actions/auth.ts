@@ -52,9 +52,14 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
 }
 
 export async function signupAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const values = { email: text(form, "email"), displayName: text(form, "displayName") };
+  const values = { email: text(form, "email"), firstName: text(form, "firstName"), lastName: text(form, "lastName") };
   const parsed = z
-    .object({ displayName: z.string().min(2, "Enter your name").max(80, "Name is too long"), email, password })
+    .object({
+      firstName: z.string().min(1, "Enter your first name").max(40, "First name is too long"),
+      lastName: z.string().min(1, "Enter your last name").max(40, "Last name is too long"),
+      email,
+      password,
+    })
     .safeParse({ ...values, password: String(form.get("password") ?? "") });
   if (!parsed.success) return { fieldErrors: errorsOf(parsed.error), values };
   if (!(await allowRequest("signup", values.email ?? ""))) return { tone: "error", message: RATE_LIMITED_MESSAGE, fieldErrors: {}, values };
@@ -64,7 +69,8 @@ export async function signupAction(_prev: FormState, form: FormData): Promise<Fo
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { display_name: parsed.data.displayName },
+      // The profile keeps one display name ("First Last"); the parts are kept too.
+      data: { display_name: `${parsed.data.firstName} ${parsed.data.lastName}`, first_name: parsed.data.firstName, last_name: parsed.data.lastName },
       emailRedirectTo: `${serverEnv().APP_BASE_URL}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });

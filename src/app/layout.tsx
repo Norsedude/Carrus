@@ -4,7 +4,7 @@ import { ArrowUpRight, Bell, CarFront } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/brand";
-import { CompareNavLink } from "@/components/compare";
+import { CompareHotkey, CompareNavLink } from "@/components/compare";
 import { NavLink } from "@/components/nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
@@ -52,6 +52,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
             Search
           </NavLink>
           <CompareNavLink className={navLink} activeClassName={navActive} />
+          <CompareHotkey />
           <NavLink href="/trips" match={["/trips", "/bookings"]} className={navLink} activeClassName={navActive}>
             Trips
           </NavLink>

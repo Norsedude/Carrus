@@ -98,8 +98,12 @@ test.describe("search", () => {
   test("filters apply automatically; more radius choices; the specific vehicle section starts closed; cards say who lists the car", async ({ page }) => {
     await page.goto(SEARCH);
     const filters = page.getByTestId("filters-form");
+    // Changing a filter brings the page back to the top of the results.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await filters.getByText("SUV", { exact: true }).click();
     await expect(page).toHaveURL(/type=SUV/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.getByTestId("vehicle-card")).not.toHaveCount(4);
     await filters.getByText("SUV", { exact: true }).click();
     await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
@@ -174,6 +178,38 @@ test.describe("compare", () => {
     await expect(card(page, "CAR-004").getByText("You can compare up to 3 vehicles")).toBeVisible();
     await page.getByRole("link", { name: /^Compare/ }).first().click();
     await expect(page.getByTestId("compare-column")).toHaveCount(3);
+  });
+
+  test("ticking Compare on a vehicle page lists the picks with a way to the comparison; C opens it anywhere", async ({ page }) => {
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await expect(page.getByTestId("compare-summary")).toHaveCount(0);
+    await page.getByRole("checkbox", { name: /Compare/ }).check();
+    const summary = page.getByTestId("compare-summary");
+    await expect(summary).toContainText("In your comparison · 1 of 3");
+    await expect(summary).toContainText("Pick at least one more car.");
+    await expect(summary.getByRole("link", { name: "Compare 1 vehicle" })).toHaveAttribute("aria-keyshortcuts", "C");
+
+    // Add a second car from the results, then come back: both are listed.
+    await summary.getByRole("link", { name: /from the results/ }).click();
+    await expect(page).toHaveURL(/\/search\?/);
+    await card(page, "CAR-002").getByRole("checkbox", { name: /Compare/ }).click();
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await expect(summary).toContainText("2 of 3");
+    await expect(summary).not.toContainText("Pick at least one more");
+
+    // The shortcut is ignored while typing, and works otherwise.
+    await page.getByLabel("Pickup date and time").press("c");
+    await expect(page).toHaveURL(/\/vehicles\//);
+    await page.getByRole("checkbox", { name: /Compare/ }).focus();
+    await page.keyboard.press("c");
+    await expect(page).toHaveURL(/\/compare\?ids=/);
+    await expect(page.getByTestId("compare-column")).toHaveCount(2);
+
+    // Removing from the summary unticks it.
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await summary.getByRole("button", { name: /Remove .* from compare/ }).first().click();
+    await expect(page.getByRole("checkbox", { name: /Compare/ })).not.toBeChecked();
+    await expect(summary).toHaveCount(0);
   });
 
   test("TC-C04: a compared vehicle that became unavailable cannot be booked", async ({ page }) => {
@@ -343,11 +379,28 @@ test.describe("accounts, partners and admin", () => {
   test("register, stay signed in across reloads, sign out, sign back in", async ({ page }) => {
     const email = `e2e.${Date.now()}@carrus.test`;
     await page.goto("/signup");
-    await page.getByLabel("Your name").fill("Riley Renter");
+    // First and last name are separate, and both are required.
+    await page.getByLabel("First name").fill("Riley");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("Sup3r#Secret");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText("Enter your last name")).toBeVisible();
+    await expect(page.getByLabel("First name")).toHaveValue("Riley");
+    await page.getByLabel("Last name").fill("Renter");
+    await page.getByLabel("Password").fill("Sup3r#Secret");
+    // The eye button shows what was typed, and hides it again; the value is kept.
+    const password = page.getByLabel("Password");
+    const toggle = page.getByRole("button", { name: "Show characters" });
+    await expect(password).toHaveAttribute("type", "password");
+    await toggle.click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(password).toHaveValue("Sup3r#Secret");
+    await toggle.click();
+    await expect(password).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByTestId("account-email")).toHaveText(email);
+    await expect(page.getByText("Riley Renter", { exact: true }).first()).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("account-email")).toHaveText(email);
     await signOut(page);
@@ -387,6 +440,8 @@ test.describe("accounts, partners and admin", () => {
     }).toPass({ timeout: 15_000 });
     await page.goto(link);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    // Each password box has its own show button.
+    await expect(page.getByRole("button", { name: "Show characters" })).toHaveCount(2);
     await page.getByLabel("New password", { exact: true }).fill("short");
     await page.getByLabel("Repeat new password").fill("short");
     await page.getByRole("button", { name: "Change password" }).click();
@@ -429,7 +484,8 @@ test.describe("accounts, partners and admin", () => {
   test("TC-P01: apply to the fleet, admin verifies, listing is reviewed, then appears in search", async ({ page }) => {
     const email = `host.${Date.now()}@carrus.test`;
     await page.goto("/signup?next=/join-the-fleet");
-    await page.getByLabel("Your name").fill("Harper Host");
+    await page.getByLabel("First name").fill("Harper");
+    await page.getByLabel("Last name").fill("Host");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("Sup3r#Secret");
     await page.getByRole("button", { name: "Create account" }).click();
