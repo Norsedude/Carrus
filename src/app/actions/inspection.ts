@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/app/actions/auth";
 import { getSessionUser } from "@/lib/auth/session";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { recordPickupCheck } from "@/server/inspections/service";
+import { getCustomerAccess } from "@/server/booking/access";
+import { missingDriverDocuments } from "@/server/booking/pickup-prep";
+import { recordPickupCheck, recordReturnInspection } from "@/server/inspections/service";
 import { MESSAGES, PHOTO_CATEGORIES, type PhotoCategory } from "@/server/inspections/rules";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -53,6 +55,51 @@ export async function markReadyAction(_prev: FormState, form: FormData): Promise
 export async function pickupCheckAction(_prev: FormState, form: FormData): Promise<FormState> {
   const bookingId = text(form, "bookingId");
   const returnTo = `/trips/${bookingId}/pickup-check`;
+  if (!isUuid(bookingId)) return { tone: "error", message: "Reservation not found.", fieldErrors: {}, values: {} };
+  // The customer, or the guest who booked in this browser (filed under a password-less account).
+  const access = await getCustomerAccess(bookingId);
+  if (!access) {
+    if (!(await getSessionUser())) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+    return { tone: "error", message: "Reservation not found.", fieldErrors: {}, values: {} };
+  }
+
+  const values = {
+    exteriorDamage: text(form, "exteriorDamage"),
+    fuelLevel: text(form, "fuelLevel"),
+    cleanliness: text(form, "cleanliness"),
+  };
+  if ((await missingDriverDocuments(createAdminClient(), access.booking)).length) {
+    return { tone: "error", message: "Upload your driver's license and proof of insurance before the pickup check.", fieldErrors: {}, values };
+  }
+  const photos: Partial<Record<PhotoCategory, File>> = {};
+  for (const category of PHOTO_CATEGORIES) {
+    const file = form.get(category);
+    if (file instanceof File) photos[category] = file;
+  }
+
+  const result = await recordPickupCheck(createAdminClient(), access.actorId, bookingId, {
+    ...values,
+    acknowledged: form.get("acknowledged") === "on",
+    photos,
+  });
+  if (!result.ok) {
+    return { tone: "error", message: result.message, fieldErrors: result.fieldErrors, values: { ...values, acknowledged: form.get("acknowledged") === "on" ? "on" : "" } };
+  }
+  revalidatePath(`/trips/${bookingId}`);
+  revalidatePath(`/bookings/${bookingId}/confirmation`);
+  revalidatePath(`/partner/reservations/${bookingId}`);
+  redirect(`${access.home}?checked=1`);
+}
+
+/**
+ * TC-RA01 to TC-RA04. The partner's return inspection: three selections and
+ * one photo per category. recordReturnInspection checks ownership and the
+ * booking state, then the database compares it with the pickup check, applies
+ * any fees, completes the reservation and notifies the customer.
+ */
+export async function returnInspectionAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const bookingId = text(form, "bookingId");
+  const returnTo = `/partner/reservations/${bookingId}/return`;
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
   if (!isUuid(bookingId)) return { tone: "error", message: "Reservation not found.", fieldErrors: {}, values: {} };
@@ -68,15 +115,13 @@ export async function pickupCheckAction(_prev: FormState, form: FormData): Promi
     if (file instanceof File) photos[category] = file;
   }
 
-  const result = await recordPickupCheck(createAdminClient(), user.id, bookingId, {
-    ...values,
-    acknowledged: form.get("acknowledged") === "on",
-    photos,
-  });
+  const result = await recordReturnInspection(createAdminClient(), user.id, bookingId, { ...values, photos });
   if (!result.ok) {
-    return { tone: "error", message: result.message, fieldErrors: result.fieldErrors, values: { ...values, acknowledged: form.get("acknowledged") === "on" ? "on" : "" } };
+    return { tone: "error", message: result.message, fieldErrors: result.fieldErrors, values };
   }
-  revalidatePath(`/trips/${bookingId}`);
   revalidatePath(`/partner/reservations/${bookingId}`);
-  redirect(`/trips/${bookingId}?checked=1`);
+  revalidatePath("/partner");
+  revalidatePath(`/trips/${bookingId}`);
+  revalidatePath(`/bookings/${bookingId}/confirmation`);
+  redirect(`/partner/reservations/${bookingId}?returned=1`);
 }

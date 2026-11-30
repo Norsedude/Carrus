@@ -41,12 +41,17 @@ export function applyFilters(
 }
 
 export function sortListings(listings: VehicleListing[], sort: SortOption): VehicleListing[] {
+  // Each sort is a key compared ascending; "high to low" sorts negate it.
   const by: Record<SortOption, (l: VehicleListing) => number> = {
     total_asc: (l) => l.price.totalCents,
+    total_desc: (l) => -l.price.totalCents,
     daily_asc: (l) => l.dailyRateCents,
+    daily_desc: (l) => -l.dailyRateCents,
     distance_asc: (l) => l.distanceMiles ?? Infinity,
+    year_desc: (l) => -l.year,
+    seats_desc: (l) => -l.seats,
   };
   const key = by[sort];
-  // Stable tie-break on id keeps ordering deterministic across requests.
-  return [...listings].sort((a, b) => key(a) - key(b) || a.id.localeCompare(b.id));
+  // Ties: cheapest trip first, then id, so ordering is deterministic across requests.
+  return [...listings].sort((a, b) => key(a) - key(b) || a.price.totalCents - b.price.totalCents || a.id.localeCompare(b.id));
 }

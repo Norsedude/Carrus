@@ -15,6 +15,13 @@ export const DEMO_CARDS = {
   "4000000000000077": { outcome: "delayed", label: "Approves after a short delay" },
 } as const;
 
+/**
+ * The demo card "on file" offered to every checkout, including guests, so the
+ * flow can be demonstrated without typing. It is the approving test card; it is
+ * a constant in code, not a stored customer card.
+ */
+export const SAVED_DEMO_CARD = { number: "4242424242424242", expiry: "12/30", cvc: "123", zip: "95110", label: "Demo Visa •••• 4242" } as const;
+
 const digits = (s: string) => s.replace(/[\s-]/g, "");
 
 export function validateCard(card: CardInput, now: Date): CardFieldErrors {

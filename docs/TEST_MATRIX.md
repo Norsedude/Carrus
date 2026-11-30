@@ -35,7 +35,10 @@ Levels: U = `tests/unit`, I = `tests/integration`, E = `tests/e2e` (real browser
 | TC-PC02 | Customer saves #1002 check with three photos; Active; partner sees the same record | Written, not yet run | I |
 | TC-PC03 | Missing interior photo blocked, nothing saved | Pass (logic only); I written, not yet run | U, I |
 | TC-PC04 | notes.pdf and big.jpg refused, nothing stored | Pass (logic only); I written, not yet run | U, I |
-| TC-RA01–04 | Return assessment and fees | Not built | Milestone C |
+| TC-RA01 | Partner returns #1004 with Light dirt: change flagged, no fee, completed, customer told "No additional charges" | Pass (logic, unit + in-memory Postgres 2026-11-29); I written, runs in CI | U, I (`tests/integration/return-inspection.test.ts`) |
+| TC-RA02 | #1005 returned at 1/2 tank and Dirty: fuel $40.00 + cleaning $50.00, total charged $446.40, both records and fees visible to customer and partner only | Pass (logic, unit + in-memory Postgres 2026-11-29); I written, runs in CI | U, I |
+| TC-RA03 | notes.pdf and big.jpg refused on the return form; nothing stored, no fee | Pass (logic only); I written, runs in CI | U, I |
+| TC-RA04 | Blank fuel level and missing photos refused with both messages | Pass (logic only); I written, runs in CI | U, I |
 | TC-DS01–04 | Disputes | Not built | Milestone C |
 | TC-PR01 | Preconfirmation correct, no booking side effect | Pass | E |
 | TC-PR02 | Stale availability blocks | Pass | I, E |
@@ -62,10 +65,24 @@ Levels: U = `tests/unit`, I = `tests/integration`, E = `tests/e2e` (real browser
 | MB-PH01 | Photo stored in public bucket; only the owner can attach; non-images and >10 MB refused | Pass | U, I, E |
 | MB-RL01 | Rate limiter allows N per window, then refuses; server-only | Pass | I |
 | MB-LK01 | Pasted link: private addresses blocked; metadata parsed (JSON-LD, Open Graph, $/day); manual entry; compared side by side | Pass | U, E |
+| MC-CX01 | Customer cancels ≥24 h before pickup: full refund, car freed, replay safe | Pass | U, I, E |
+| MC-CX02 | Late customer cancellation keeps one day's rate; pending request withdrawn free | Pass | U, I |
+| MC-CX03 | Partner cancels with required reason; other partners and customers refused | Pass | I, E |
+| MC-TP01 | Trip planner: stops, map, miles, fuel/charging cost and total | Pass | U, E |
+| MC-LOC01 | Searches outside the Bay Area (built-in and geocoded) return area-specific demo results and prices | Pass | U, E |
+| MC-DEMO01 | Demo page signs in as demo partner/customer; accounts are idempotent | Pass | I, E |
+| MC-AV01 | Profile photo upload (content-checked, owner only) shows in the header | Pass | I, E |
+| MC-FL01 | Fleet page shows listing photos and labeled sample reviews | Pass | E |
+| MC-PP01 | Demo card on file preselected; checkout works without typing a card (guest and signed in) | Pass | U, E |
+| MC-PP02 | Trip page shows car, host, pickup place, map, directions, host instructions, checklist, at-pickup steps | Pass | E |
+| MC-PP03 | Agreement signed once; license/insurance upload content-checked; wrong type refused | Pass | U, I, E |
+| MC-PP04 | Paperwork readable only by renter, host, admin; not writable by users; bucket private; signed links work | Pass | I, E |
+| MC-PP05 | Guest inbox: to-dos and own messages only; mark read; host inbox shows tasks and paperwork | Pass | I, E |
+| MC-PP06 | Guest completes pickup photos without an account | Pass | E |
 | MB-API01 | `/api/search` matches the search page; invalid input returns `{ error }` | Pass | manual (curl) |
 
 ## Added coverage (not in the source test document)
 
 Passing: sign up / sign in / wrong password / sign out / session persistence (E); password reset by emailed link (E); profile ownership (I); role-escalation attempts by a customer (I); partner cross-account access (I); unpublished listing invisible (I); unverified partner cannot list (I, E); true simultaneous holds by two customers (I); block racing a booking (I); price change and expired quote (I); payment success after hold expiry refunded (I); idempotency key reuse with different input (I); adjacent rentals allowed (I); provider partial and total failure, timeout (U); daylight-saving billable days (U); radius boundary (U).
 
-Not covered yet: webhook replay (no webhooks exist), cancellation and refunds, notification email retries (no email provider), keyboard-only and responsive browser runs, bulk sync, wallets, deposits, moderation appeals, reports, payouts, reviews.
+Not covered yet: webhook replay (no webhooks exist), notification email retries (no email provider), keyboard-only browser runs, bulk sync, wallets, deposits, moderation appeals, reports, payouts, reviews.

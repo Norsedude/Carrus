@@ -88,10 +88,16 @@ export async function confirmExternalDemoOrder(
   if (!payment.ok) return "declined";
   const { data, error } = await admin.from("external_demo_orders").update({
     state: "confirmed", contact_name: input.name, contact_phone: input.phone,
-    demo_reference: `DEMO-${order.id.slice(0, 8).toUpperCase()}`, confirmed_at: new Date().toISOString(),
+    demo_reference: `CX-${order.id.slice(0, 8).toUpperCase()}`, confirmed_at: new Date().toISOString(),
+    card_last4: input.cardNumber.replace(/\D/g, "").slice(-4) || null,
   }).eq("id", order.id).eq("customer_id", input.userId).eq("state", "pending").gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
   if (error) throw new Error(`Could not finish external demo checkout: ${error.message}`);
-  if (data) return "confirmed";
+  if (data) {
+    // Loaded here so this module stays importable outside the server runtime (unit tests).
+    const { notifyOrderConfirmed } = await import("@/server/booking/external-trip");
+    await notifyOrderConfirmed(admin, order.id);
+    return "confirmed";
+  }
   const { data: latest } = await admin.from("external_demo_orders").select("state").eq("id", order.id).maybeSingle();
   return latest?.state === "confirmed" ? "confirmed" : "expired";
 }

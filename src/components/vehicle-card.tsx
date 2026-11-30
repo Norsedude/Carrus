@@ -6,6 +6,7 @@ import { CompareToggle } from "@/components/compare";
 import { PhotoCredit } from "@/components/photo-credit";
 import { Badge, btnPrimary, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
+import { DEFAULT_RADIUS_MILES, radiusParam } from "@/lib/radius";
 import type { VehicleListing } from "@/server/search/types";
 
 export function vehicleName(l: { year: number; make: string; model: string }): string {
@@ -19,15 +20,28 @@ export function vehicleHref(id: string, trip: { pickup: string; ret: string; loc
 
 const wholeDollars = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : formatCents(cents));
 
+/** Carrus-managed listings (no outside company involved). */
+const OWN_FLEET = ["public-demo", "demo-external"];
+
+/** Who lists the car: the host or rental company, Carrus Fleet, or the outside provider. */
+export function listedBy(l: Pick<VehicleListing, "partner" | "providerKey" | "providerName">): { name: string; kind: string; verified: boolean } {
+  if (l.partner) return { name: l.partner.displayName, kind: l.partner.kind === "company" ? "Rental company" : "Individual host", verified: l.partner.verified };
+  if (OWN_FLEET.includes(l.providerKey)) return { name: "Carrus Fleet", kind: "Carrus-managed fleet", verified: true };
+  return { name: l.providerName, kind: "Rental company", verified: false };
+}
+
 /** Search result row: photo, the exact vehicle, who offers it, and the all-in total. */
 export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: { pickup: string; ret: string; location: string; radius?: number } }) {
   const name = vehicleName(listing);
   const native = listing.bookingCapability === "native_booking";
   const days = listing.price.billableDays;
   const specs = [listing.year, `${listing.seats} seats`, listing.transmission, listing.vehicleType].join(" · ");
+  const owner = listedBy(listing);
+  const ownFleet = OWN_FLEET.includes(listing.providerKey);
   return (
-    <li className={`${cardCls} lift group flex flex-col gap-5 p-4 md:flex-row md:p-5`} data-testid="vehicle-card" data-code={listing.publicCode}>
-      <div className="relative w-full shrink-0 md:w-64">
+    <li className="@container" data-testid="vehicle-card" data-code={listing.publicCode}>
+      <div className={`${cardCls} lift group grid h-full grid-cols-1 gap-5 p-4 @xl:grid-cols-[13rem_minmax(0,1fr)] @xl:p-5 @4xl:grid-cols-[15rem_minmax(0,1fr)_12rem]`}>
+      <div className="relative w-full @xl:row-span-2 @4xl:row-span-1">
         <VehicleImage
           photoUrl={listing.photoUrl}
           name={name}
@@ -54,7 +68,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
               transmission: listing.transmission,
               exact: listing.exactMatch,
               demo: listing.isMockSource,
-              offeredBy: listing.partner ? listing.partner.displayName : listing.providerName,
+              offeredBy: owner.name,
               distanceMiles: listing.distanceMiles,
               dailyCents: listing.dailyRateCents,
               totalCents: listing.price.totalCents,
@@ -78,19 +92,17 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
             <MapPin className="size-4" aria-hidden />
             {listing.distanceMiles !== null ? `${listing.distanceMiles.toFixed(1)} mi away` : listing.locationLabel}
           </span>
-          {listing.partner && (
-            <span className="inline-flex items-center gap-1.5">
-              {listing.partner.verified ? <BadgeCheck className="size-4 text-accent" aria-hidden /> : <Building2 className="size-4" aria-hidden />}
-              {listing.partner.displayName}
-              {listing.partner.verified && " · Verified partner"}
-            </span>
-          )}
+        </p>
+        <p className="flex flex-wrap items-center gap-1.5 text-[0.9rem] text-gray-700" data-testid="listed-by">
+          {owner.verified ? <BadgeCheck className="size-4 shrink-0 text-accent" aria-hidden /> : <Building2 className="size-4 shrink-0 text-gray-500" aria-hidden />}
+          <span>Listed by <span className="font-medium text-gray-900">{owner.name}</span></span>
+          <span className="text-gray-500">· {owner.kind}{owner.verified ? ", verified" : ""}</span>
         </p>
         <p className="flex flex-wrap gap-1.5 pt-1">
-          {listing.cancellationPolicy === "free_24h" && <Badge tone="green">Free cancellation</Badge>}
+          {(listing.cancellationPolicy === "free_24h" || ownFleet) && <Badge tone="green">Free cancellation</Badge>}
           {listing.exactMatch ? <Badge tone="blue">Exact vehicle</Badge> : <Badge tone="amber">Or similar</Badge>}
           {listing.bookingMode === "request" && <Badge tone="neutral">Host approval</Badge>}
-          {listing.isMockSource && <Badge tone="amber">Demo</Badge>}
+          {listing.isMockSource && !ownFleet && <Badge tone="amber">Demo</Badge>}
         </p>
         {!native && listing.sourceUrl && (
           <details className="pt-1 text-sm text-gray-700">
@@ -112,7 +124,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
         )}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1 border-t hairline pt-4 md:w-48 md:items-end md:border-l md:border-t-0 md:pl-5 md:pt-0 md:text-right">
+      <div className="flex flex-col gap-1 border-t hairline pt-4 @xl:col-start-2 @xl:flex-row @xl:flex-wrap @xl:items-center @xl:gap-x-4 @4xl:col-start-3 @4xl:row-start-1 @4xl:flex-col @4xl:items-end @4xl:gap-x-0 @4xl:border-l @4xl:border-t-0 @4xl:pl-5 @4xl:pt-0 @4xl:text-right">
         <p className="text-sm text-gray-500">{wholeDollars(listing.dailyRateCents)}/day</p>
         <p className="font-display text-[1.65rem] font-semibold tabular-nums tracking-[-0.02em] text-gray-900">
           <span className="sr-only">Estimated total </span>
@@ -122,27 +134,28 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
           {listing.price.complete ? `${days} day${days === 1 ? "" : "s"} · all-in` : "Estimate"}
         </p>
         {native ? (
-          <Link href={vehicleHref(listing.id, trip)} className={`${btnPrimary} mt-3 w-full md:w-auto`}>
+          <Link href={vehicleHref(listing.id, trip)} className={`${btnPrimary} mt-3 w-full @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3`}>
             View deal<span className="sr-only">: {name}</span>
           </Link>
         ) : listing.sourceUrl ? (
           <>
-            <form action={startExternalDemoAction} className="mt-3 w-full md:w-auto">
+            <form action={startExternalDemoAction} className="mt-3 w-full @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3">
               <input type="hidden" name="providerKey" value={listing.providerKey} />
               <input type="hidden" name="listingId" value={listing.providerListingId} />
               <input type="hidden" name="location" value={trip.location} />
               <input type="hidden" name="pickup" value={trip.pickup} />
               <input type="hidden" name="return" value={trip.ret} />
-              <input type="hidden" name="radius" value={trip.radius ?? 25} />
-              <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap md:w-auto`}>Demo checkout</button>
+              <input type="hidden" name="radius" value={radiusParam(trip.radius ?? DEFAULT_RADIUS_MILES)} />
+              <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap @xl:w-auto`}>{ownFleet ? "Reserve" : "Demo checkout"}<span className="sr-only">: {name}</span></button>
             </form>
             <a href={listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-sm text-gray-600 underline underline-offset-4 hover:text-gray-900">
-              {listing.isMockSource ? "About this listing" : "Original listing"}<span className="sr-only">: {name}</span>
+              {ownFleet ? "About this car" : listing.isMockSource ? "About this listing" : "Original listing"}<span className="sr-only">: {name}</span>
             </a>
           </>
         ) : (
           <p className="mt-2 text-xs text-gray-500">Not bookable on Carrus.</p>
         )}
+      </div>
       </div>
     </li>
   );

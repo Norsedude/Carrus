@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createQuote, submitCheckout } from "../../src/server/booking/service";
 import { seedMateo } from "../../scripts/seed";
 import { MATEO, admin } from "../integration/helpers";
+import { JPEG, PDF } from "./docs";
 
 // End-to-end acceptance tests through the real pages (Mateo fixture profile).
 const SEARCH = "/search?location=SJC&pickup=2026-12-10T10:00&return=2026-12-13T10:00";
@@ -29,6 +30,8 @@ const bookingCount = async () => (await admin.from("bookings").select("id")).dat
 async function fillCheckout(page: Page, number: string) {
   await page.getByLabel("Full name").fill("Casey Customer");
   await page.getByLabel("Mobile phone").fill("408-555-0101");
+  // The demo card on file is the default; typed test cards are the other option.
+  await page.getByLabel("Use a different test card").check();
   await page.getByLabel("Card number").fill(number);
   await page.getByLabel("Expiry (MM/YY)").fill("12/30");
   await page.getByLabel("Security code").fill("123");
@@ -74,18 +77,89 @@ test.describe("search", () => {
     await seats.blur();
     await expect(page.getByText("Enter a whole number from 1 to 15")).toBeVisible();
     await expect(seats).toHaveValue("1");
-    // TC-FR03: an invalid value followed by Apply keeps the results and shows the message.
+    // TC-FR03: an invalid value keeps the results and shows the message (no search runs).
     await seats.fill("2.5");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await seats.press("Enter");
     await expect(page.getByText("Enter a whole number from 1 to 15")).toBeVisible();
     await expect(seats).toHaveValue("1");
     await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
+    // Valid changes apply on their own: no Apply button.
+    await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
     await seats.fill("7");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await seats.blur();
     await expect(page.getByTestId("result-count")).toHaveText("1 vehicle found");
+    await expect(page).toHaveURL(/seats=7/);
     await expect(card(page, "CAR-004")).toBeVisible();
-    await page.getByRole("link", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Clear all" }).click();
     await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
+    await expect(seats).toHaveValue("1");
+  });
+
+  test("filters apply automatically; more radius choices; the specific vehicle section starts closed; cards say who lists the car", async ({ page }) => {
+    await page.goto(SEARCH);
+    const filters = page.getByTestId("filters-form");
+    // Changing a filter brings the page back to the top of the results.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await filters.getByText("SUV", { exact: true }).click();
+    await expect(page).toHaveURL(/type=SUV/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByTestId("vehicle-card")).not.toHaveCount(4);
+    await filters.getByText("SUV", { exact: true }).click();
+    await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
+
+    for (const r of [5, 10, 25, 50, 100, 200, 300, 500]) await expect(filters.getByRole("button", { name: `${r} mi`, exact: true })).toBeAttached();
+    await filters.getByRole("button", { name: "100 mi", exact: true }).click();
+    await expect(page).toHaveURL(/radius=100/);
+    await expect(filters.getByRole("button", { name: "100 mi", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // The slider snaps to its stops; its top end is "500+", no distance limit.
+    const radiusBox = filters.getByRole("textbox", { name: "Search radius" });
+    await expect(radiusBox).toHaveValue("100");
+    await filters.getByRole("slider", { name: "Search radius slider" }).focus();
+    await page.keyboard.press("End");
+    await expect(radiusBox).toHaveValue("");
+    await expect(radiusBox).toHaveAttribute("placeholder", "500+");
+    await expect(page).toHaveURL(/radius=any/);
+    await expect(page.getByTestId("result-count")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(radiusBox).toHaveValue("500");
+    await expect(page).toHaveURL(/radius=500/);
+    // An exact distance can be typed; a bad one is explained and not searched.
+    await radiusBox.fill("37");
+    await expect(page).toHaveURL(/radius=37/);
+    await radiusBox.fill("900");
+    await expect(filters.getByText(/Enter whole miles from 1 to 500/)).toBeVisible();
+    await radiusBox.blur();
+    await expect(radiusBox).toHaveValue("37");
+
+    // Price: the slider snaps to $10 steps and "$300+"; a typed amount is used exactly.
+    const dailyBox = filters.getByRole("textbox", { name: "Max per day" });
+    await expect(dailyBox).toHaveValue("");
+    await filters.getByRole("slider", { name: "Max per day slider" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(dailyBox).toHaveValue("290");
+    await expect(page).toHaveURL(/maxDaily=290/);
+    await dailyBox.fill("145");
+    await expect(page).toHaveURL(/maxDaily=145/);
+    await dailyBox.fill("");
+    await expect(page).toHaveURL(/maxDaily=any/);
+
+    const specific = filters.locator("details", { has: page.getByText("Specific vehicle", { exact: true }) });
+    await expect(specific).not.toHaveAttribute("open", "");
+    await expect(filters.getByLabel("Make")).toBeHidden();
+    await filters.getByText("Specific vehicle", { exact: true }).click();
+    await filters.getByLabel("Make").fill("Ford");
+    await expect(page).toHaveURL(/make=Ford/, { timeout: 5000 });
+
+    await expect(page.getByTestId("listed-by").first()).toContainText("Listed by");
+
+    const sorts = page.getByRole("navigation", { name: "Sort results" });
+    for (const name of ["Lowest total", "Highest total", "Lowest daily rate", "Highest daily rate", "Closest", "Newest", "Most seats"]) {
+      await expect(sorts.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await sorts.getByRole("link", { name: "Highest total", exact: true }).click();
+    await expect(page).toHaveURL(/sort=total_desc/);
+    await expect(sorts.getByRole("link", { name: "Highest total", exact: true })).toHaveAttribute("aria-current", "true");
   });
 });
 
@@ -104,6 +178,38 @@ test.describe("compare", () => {
     await expect(card(page, "CAR-004").getByText("You can compare up to 3 vehicles")).toBeVisible();
     await page.getByRole("link", { name: /^Compare/ }).first().click();
     await expect(page.getByTestId("compare-column")).toHaveCount(3);
+  });
+
+  test("ticking Compare on a vehicle page lists the picks with a way to the comparison; C opens it anywhere", async ({ page }) => {
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await expect(page.getByTestId("compare-summary")).toHaveCount(0);
+    await page.getByRole("checkbox", { name: /Compare/ }).check();
+    const summary = page.getByTestId("compare-summary");
+    await expect(summary).toContainText("In your comparison · 1 of 3");
+    await expect(summary).toContainText("Pick at least one more car.");
+    await expect(summary.getByRole("link", { name: "Compare 1 vehicle" })).toHaveAttribute("aria-keyshortcuts", "C");
+
+    // Add a second car from the results, then come back: both are listed.
+    await summary.getByRole("link", { name: /from the results/ }).click();
+    await expect(page).toHaveURL(/\/search\?/);
+    await card(page, "CAR-002").getByRole("checkbox", { name: /Compare/ }).click();
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await expect(summary).toContainText("2 of 3");
+    await expect(summary).not.toContainText("Pick at least one more");
+
+    // The shortcut is ignored while typing, and works otherwise.
+    await page.getByLabel("Pickup date and time").press("c");
+    await expect(page).toHaveURL(/\/vehicles\//);
+    await page.getByRole("checkbox", { name: /Compare/ }).focus();
+    await page.keyboard.press("c");
+    await expect(page).toHaveURL(/\/compare\?ids=/);
+    await expect(page.getByTestId("compare-column")).toHaveCount(2);
+
+    // Removing from the summary unticks it.
+    await page.goto(`/vehicles/${fx.vehicles["CAR-001"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
+    await summary.getByRole("button", { name: /Remove .* from compare/ }).first().click();
+    await expect(page.getByRole("checkbox", { name: /Compare/ })).not.toBeChecked();
+    await expect(summary).toHaveCount(0);
   });
 
   test("TC-C04: a compared vehicle that became unavailable cannot be booked", async ({ page }) => {
@@ -186,20 +292,48 @@ test.describe("booking", () => {
     await expect(page.getByText(reference!)).toHaveCount(0);
   });
 
-  test("guest checkout: no account needed, only an email", async ({ page }) => {
+  test("guest checkout: no account; after booking, license and insurance complete the reservation; the trip shows under Trips", async ({ page }) => {
     await page.goto(`/vehicles/${fx.vehicles["CAR-003"]}?pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`);
     await page.getByRole("button", { name: "Reserve this vehicle" }).click();
     await page.getByRole("link", { name: "Continue to checkout" }).click();
     await expect(page).toHaveURL(/\/checkout\//);
+    await expect(page.getByTestId("checkout-documents")).toContainText("After you book, upload your driver's license and proof of insurance");
+    // Sample driver details are filled in; the email is unique to this checkout.
+    await expect(page.getByTestId("contact-sample")).toBeVisible();
+    await expect(page.getByLabel("Full name")).toHaveValue("John Doe");
+    await expect(page.getByLabel("Mobile phone")).toHaveValue("408-555-0123");
+    await expect(page.getByLabel("Email")).toHaveValue(/^john\.doe\.[0-9a-f]{8}@example\.com$/);
+    await page.getByLabel("Email").fill("");
     await page.getByRole("button", { name: /Pay \$210\.00 and reserve/ }).click();
     await expect(page.getByText("Enter the email for your confirmation")).toBeVisible();
+    expect(await bookingCount()).toBe(0);
     await page.getByLabel("Email").fill("guest.checkout@carrus.test");
     await fillCheckout(page, "4242 4242 4242 4242");
     await page.getByRole("button", { name: /Pay \$210\.00 and reserve/ }).click();
     await expect(page.getByRole("heading", { name: "Your reservation is confirmed" })).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId("booking-reference")).toHaveText(/^CR-\d+$/);
+    const reference = await page.getByTestId("booking-reference").textContent();
+    expect(reference).toMatch(/^CR-\d+$/);
     expect(await bookingCount()).toBe(1);
+
+    // Booked, but not complete until the documents are on file.
+    await expect(page.getByTestId("reservation-incomplete")).toContainText("Finish your reservation: upload your driver's license and proof of insurance");
+    await page.getByLabel("Driver's license file").setInputFiles({ name: "license.jpg", mimeType: "image/jpeg", buffer: JPEG });
+    await expect(page.getByText("Driver's license uploaded.")).toBeVisible();
+    await expect(page.getByTestId("reservation-incomplete")).toContainText("upload your proof of insurance");
+    await page.getByLabel("Proof of insurance file").setInputFiles({ name: "insurance.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(page.getByText("Proof of insurance uploaded.")).toBeVisible();
+    await expect(page.getByTestId("reservation-complete")).toBeVisible();
+    // A guest's documents belong to this booking.
+    const { data: docs } = await admin.from("renter_documents").select("kind").not("booking_id", "is", null);
+    expect((docs ?? []).map((d) => d.kind).sort()).toEqual(["drivers_license", "insurance"]);
+    await expect(page.getByTestId("ready-progress")).toHaveText("2 of 4 done");
+
+    // Guests see their trips without signing in.
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Trips" }).click();
+    await expect(page.getByTestId("guest-trips-note")).toBeVisible();
+    await page.locator(`[data-testid="trip-row"][data-reference="${reference}"]`).getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]{36}\/confirmation$/);
   });
 
   test("TC-CK02 / TC-CK03 / TC-PT04: missing field is blocked; declined payment makes no booking and frees the car", async ({ page }) => {
@@ -245,16 +379,36 @@ test.describe("accounts, partners and admin", () => {
   test("register, stay signed in across reloads, sign out, sign back in", async ({ page }) => {
     const email = `e2e.${Date.now()}@carrus.test`;
     await page.goto("/signup");
-    await page.getByLabel("Your name").fill("Riley Renter");
+    // First and last name are separate, and both are required.
+    await page.getByLabel("First name").fill("Riley");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("Sup3r#Secret");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText("Enter your last name")).toBeVisible();
+    await expect(page.getByLabel("First name")).toHaveValue("Riley");
+    await page.getByLabel("Last name").fill("Renter");
+    await page.getByLabel("Password").fill("Sup3r#Secret");
+    // The eye button shows what was typed, and hides it again; the value is kept.
+    const password = page.getByLabel("Password");
+    const toggle = page.getByRole("button", { name: "Show characters" });
+    await expect(password).toHaveAttribute("type", "password");
+    await toggle.click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(password).toHaveValue("Sup3r#Secret");
+    await toggle.click();
+    await expect(password).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByTestId("account-email")).toHaveText(email);
+    await expect(page.getByText("Riley Renter", { exact: true }).first()).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("account-email")).toHaveText(email);
     await signOut(page);
+    // Signed out, Trips shows guest trips (none here) and offers to sign in.
     await page.goto("/trips");
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByTestId("trips-empty")).toBeVisible();
+    await page.getByTestId("trips-empty").getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Ftrips/);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
@@ -286,6 +440,8 @@ test.describe("accounts, partners and admin", () => {
     }).toPass({ timeout: 15_000 });
     await page.goto(link);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    // Each password box has its own show button.
+    await expect(page.getByRole("button", { name: "Show characters" })).toHaveCount(2);
     await page.getByLabel("New password", { exact: true }).fill("short");
     await page.getByLabel("Repeat new password").fill("short");
     await page.getByRole("button", { name: "Change password" }).click();
@@ -328,7 +484,8 @@ test.describe("accounts, partners and admin", () => {
   test("TC-P01: apply to the fleet, admin verifies, listing is reviewed, then appears in search", async ({ page }) => {
     const email = `host.${Date.now()}@carrus.test`;
     await page.goto("/signup?next=/join-the-fleet");
-    await page.getByLabel("Your name").fill("Harper Host");
+    await page.getByLabel("First name").fill("Harper");
+    await page.getByLabel("Last name").fill("Host");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("Sup3r#Secret");
     await page.getByRole("button", { name: "Create account" }).click();
@@ -376,6 +533,7 @@ test.describe("accounts, partners and admin", () => {
     await page.goto(SEARCH);
     await expect(page.getByTestId("result-count")).toHaveText("5 vehicles found");
     await expect(page.getByRole("heading", { name: "Mazda 3" })).toBeVisible();
-    await expect(page.getByText("Harper's Hatchbacks · Verified partner")).toBeVisible();
+    await expect(page.getByTestId("listed-by").filter({ hasText: "Harper's Hatchbacks" })).toContainText("Listed by Harper's Hatchbacks");
+    await expect(page.getByTestId("listed-by").filter({ hasText: "Harper's Hatchbacks" })).toContainText("verified");
   });
 });

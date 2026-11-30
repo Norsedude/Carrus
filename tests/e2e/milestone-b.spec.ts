@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createQuote, submitCheckout } from "../../src/server/booking/service";
 import { seedMateo } from "../../scripts/seed";
-import { admin } from "../integration/helpers";
+import { addProfileDocuments, admin } from "../integration/helpers";
 
 // Milestone B end to end (Mateo fixture profile, local Supabase).
 const SEARCH = "/search?location=SJC&pickup=2026-12-10T10:00&return=2026-12-13T10:00";
@@ -39,10 +39,8 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await page.getByRole("link", { name: "Continue to checkout" }).click();
   await page.getByLabel("Full name").fill("Casey Customer");
   await page.getByLabel("Mobile phone").fill("408-555-0101");
-  await page.getByLabel("Card number").fill("4242 4242 4242 4242");
-  await page.getByLabel("Expiry (MM/YY)").fill("12/30");
-  await page.getByLabel("Security code").fill("123");
-  await page.getByLabel("Billing ZIP").fill("95123");
+  // Pays with the demo card on file (selected by default).
+  await expect(page.getByLabel("Demo Visa •••• 4242")).toBeChecked();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: /Pay \$270\.00 and request/ }).click();
   await expect(page.getByRole("heading", { name: "Request sent to the host" })).toBeVisible();
@@ -63,7 +61,7 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await expect(page.locator('[data-testid="notification"][data-kind="booking.approved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /Inbox, \d+ unread/ })).toBeVisible();
   await page.getByRole("button", { name: "Mark all as read" }).click();
-  await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(page.getByTestId("inbox-bell")).toHaveAttribute("aria-label", "Inbox");
 });
 
 test("saved searches: save from results, reopen and delete from the account page", async ({ page }) => {
@@ -142,7 +140,11 @@ test("pickup check (F6): partner marks ready; a server error keeps the customer'
   await expect(page.getByText(/Marked ready on/)).toBeVisible();
   await signOut(page);
 
+  // Driver documents are required before the pickup check.
   await login(page, "test.customer", `/trips/${out.bookingId}/pickup-check`);
+  await expect(page.getByText("Add your driver documents first")).toBeVisible();
+  await addProfileDocuments(fx.ids.customer1);
+  await page.reload();
   const jpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27393d38323c2e333432ffc0000b080001000101011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffda0008010100003f00fbd3ffd9", "hex");
   await page.getByLabel("Exterior damage").selectOption("None");
   await page.getByLabel("Fuel level").selectOption("Full");

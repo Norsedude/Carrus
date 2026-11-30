@@ -3,7 +3,7 @@
  *
  *   npm run seed:mateo              four SJC vehicles (TC-S / TC-C / TC-B / TC-P)
  *   npm run seed:mateo -- --with-reservation    also creates RES-TEST-001
- *   npm run seed:sanjay             seven San Jose vehicles (TC-FR / TC-PT) and reservations #1001-#1003 (TC-PC)
+ *   npm run seed:sanjay             seven San Jose vehicles (TC-FR / TC-PT) and reservations #1001-#1007 (TC-PC, TC-RA)
  *   npm run seed:demo               six photographed showcase vehicles, available for the next year
  *   npm run test:reset              remove all app data and fixture users
  *
@@ -275,10 +275,11 @@ export async function seedSanjay() {
 
 /**
  * Test data Table 4: reservations #1001-#1003 for the pickup condition check
- * (TC-PC01 to TC-PC04). Each uses its own 2024 Toyota RAV4 unit (TST-1001 to
+ * (TC-PC01 to TC-PC04) and #1004-#1007, already picked up, for the return
+ * inspection (TC-RA01 to TC-RA04). Each uses its own 2024 Toyota RAV4 unit (TST-1001 to
  * TST-1003). The units are archived listings, so they never appear in search
  * and the "7 vehicles found" results for TC-FR stay unchanged.
- * #1004-#1011 (return inspection and disputes) are added with F7 and F8.
+ * #1008-#1011 (disputes) are added with F8.
  */
 async function seedSanjayReservations(
   customerId: string, partnerId: string, providerId: string,
@@ -290,12 +291,16 @@ async function seedSanjayReservations(
     dailyRateCents: 6800, pickupAt, returnAt,
     policy: { id: protection.id, key: protection.key, version: protection.version, formula: protection.formula as PolicyFormula },
   });
-  if (price.totalCents !== 35640) throw new Error("Reservations #1001-#1003 should total $356.40");
+  if (price.totalCents !== 35640) throw new Error("Reservations #1001-#1007 should total $356.40");
   const sanJose = { lat: 37.3382, lng: -121.8863 };
-  const rows: { reference: string; state: "confirmed" | "ready_for_pickup" }[] = [
+  const rows: { reference: string; state: "confirmed" | "ready_for_pickup" | "active" }[] = [
     { reference: "#1001", state: "confirmed" },
     { reference: "#1002", state: "ready_for_pickup" },
     { reference: "#1003", state: "ready_for_pickup" },
+    { reference: "#1004", state: "active" },
+    { reference: "#1005", state: "active" },
+    { reference: "#1006", state: "active" },
+    { reference: "#1007", state: "active" },
   ];
   const out: Record<string, string> = {};
   for (const [i, r] of rows.entries()) {
@@ -321,15 +326,41 @@ async function seedSanjayReservations(
       pickup_at: pickupAt.toISOString(), return_at: returnAt.toISOString(), state: r.state,
       total_cents: price.totalCents, price_snapshot: JSON.parse(JSON.stringify(price)), vehicle_snapshot: snapshot,
       contact_name: "Casey Customer", contact_phone: "408-555-0101",
-      ready_at: r.state === "ready_for_pickup" ? new Date().toISOString() : null,
+      ready_at: r.state !== "confirmed" ? new Date().toISOString() : null,
     }).select("id").single(), `reservation ${r.reference}`);
     await must(db.from("occupancy").insert({
       vehicle_id: vehicle!.id, kind: "booking", booking_id: booking!.id,
       period: `[${pickupAt.toISOString()},${returnAt.toISOString()})`,
     }), `reservation ${r.reference} occupancy`);
+    if (r.state === "active") await seedPickupRecord(booking!.id, customerId);
     out[r.reference] = booking!.id;
   }
   return out;
+}
+
+/** An 8×6 gray JPEG standing in for the customer's pickup photos in fixtures. */
+const FIXTURE_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwC9RRRQB//Z",
+  "base64",
+);
+
+/**
+ * The customer's saved pickup check for an active fixture reservation (Table 4):
+ * Damage None, Fuel Full, Clean, with one stored photo per category.
+ */
+async function seedPickupRecord(bookingId: string, customerId: string) {
+  const inspection = await must(db.from("inspections").insert({
+    booking_id: bookingId, stage: "pickup", performed_by: customerId, performed_role: "customer",
+    exterior_damage: "None", fuel_level: "Full", cleanliness: "Clean",
+  }).select("id").single(), "pickup inspection");
+  for (const category of ["exterior", "fuel_gauge", "interior"] as const) {
+    const path = `${bookingId}/pickup/fixture-${category}.jpg`;
+    const uploaded = await db.storage.from("inspection-photos").upload(path, FIXTURE_JPEG, { contentType: "image/jpeg", upsert: true });
+    if (uploaded.error) throw new Error(`pickup photo ${category}: ${uploaded.error.message}`);
+    await must(db.from("inspection_photos").insert({
+      inspection_id: inspection!.id, category, storage_path: path, content_type: "image/jpeg", size_bytes: FIXTURE_JPEG.length,
+    }), `pickup photo row ${category}`);
+  }
 }
 
 /**
@@ -367,7 +398,7 @@ async function main() {
     console.log(`Seeded Mateo profile${flags.includes("--with-reservation") ? " with RES-TEST-001" : ""}.`);
   } else if (command === "sanjay") {
     await seedSanjay();
-    console.log("Seeded Sanjay profile (search inventory and reservations #1001-#1003; #1004-#1011 come with F7 and F8).");
+    console.log("Seeded Sanjay profile (search inventory and reservations #1001-#1007; #1008-#1011 come with F8).");
   } else if (command === "demo") {
     await seedDemo();
     console.log("Seeded demo showcase profile (six photographed vehicles in San Jose, available for one year).");

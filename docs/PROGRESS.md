@@ -3,7 +3,75 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
-## Status as of 2026-11-27
+## Status as of 2026-11-29
+
+### F7 return inspection and fees (2026-11-29, branch `feat/f7-return-inspection`)
+
+Migration `20261201000001_return_inspection.sql`.
+
+- **Return inspection:** on an active reservation the partner clicks **Start return inspection** (`/partner/reservations/[id]/return`), records exterior damage, fuel level and cleanliness with one photo per category (same rules as the pickup check), and sees a live fee preview. The customer's pickup record is shown beside it.
+- **Fees (D-050 to D-052):** fuel $20 per quarter tank below the pickup level; cleaning $50 only if returned Dirty and not already Dirty at pickup (Light dirt is normal wear). Damage is flagged as a change but not priced. Each fee is a `booking_charges` row with its reason and a status (`charged`, `on_hold`, `reversed`) ready for disputes (F8). Charged as a simulated payment row.
+- **After the return:** the reservation becomes Completed with `returned_at`; occupancy is released; the customer gets a notification listing fees and changes. Trip page, confirmation page and partner reservation page show "Completed" or "Completed, fees applied", the changes since pickup, each fee with its reason, and the total charged.
+- **Database function** `record_return_inspection` (server only) checks the verified owning partner, the active state, the pickup record and every photo in one transaction.
+- **Seed:** `seed:sanjay` now adds #1004–#1007 as active reservations with a pickup record (None / Full / Clean) and photos.
+- **Checks:** typecheck, lint, 128 unit tests and production build pass (after rebasing on part 4); all migrations applied in order in an in-memory Postgres with 23 checks of the new function and row-level security; integration tests TC-RA01–04 run in GitHub Actions.
+
+### Milestone C, part 4: search, checkout and completing a reservation (2026-11-29, `main`)
+
+Migration `20261130000002_order_documents.sql`.
+
+- **Filters:** apply automatically (choices at once, sliders and typing after a short pause; no Apply button), radius presets 5 to 500 mi (validator now allows 1 to 500), "Specific vehicle" starts collapsed. The panel is no longer remounted on every filter change, so typing keeps focus.
+- **Listings:** every card says who lists the car ("Listed by … · Rental company / Individual host / Carrus Fleet, verified"). Carrus Fleet cards drop the Demo badge and say Reserve.
+- **Bigger Carrus Fleet catalog:** 81 models (15 sedans, 25 SUVs, 13 luxury, 12 trucks, 8 sports, 5 minivans, 3 vans), names checked against NHTSA vPIC for 2024, current-generation photos from Wikimedia Commons (license re-checked at runtime, one request per 50 titles).
+- **Checkout:** signed-in renters get name and phone filled in from the account (and a changed phone is saved back). Card on file shown under Account → Payment.
+- **Completing a reservation (D-046):** checkout takes no uploads. After booking, the reservation shows as incomplete ("Finish your reservation") on the confirmation and trip pages, trip cards ("Documents needed") and the inbox until the driver's license and proof of insurance are on file; then "Reservation complete". Accounts upload once (saved to the profile, so later bookings are complete right away); a guest's files belong to that reservation only (D-047). The pickup check stays blocked without them.
+- **Guests:** Trips lists the reservations made in this browser; the Inbox link is always in the header and menu.
+- **Weather (D-048):** each day of the trip on search results and trip pages, from Open-Meteo (forecast up to 16 days; otherwise last year's weather on the same dates, marked "typical").
+
+Last full check run (2026-11-29, part 4): lint, typecheck, production build, 117 unit, 62 integration, 32 browser tests, all passed.
+
+### Milestone C, part 3: trips, directions and driver documents (2026-11-29, `main`)
+
+Migration `20261130000001_driver_documents.sql`.
+
+- **Trips tab:** native and Carrus Fleet reservations in one card grid (photo, status, countdown, pickup and return, pickup place, price, open to-dos) with Details and Directions buttons.
+- **Reservation page for Carrus Fleet cars:** the external checkout lands on a full page (car, booking details, documents, pickup and return with instructions, steps at pickup, price and card, trip messages); checkout uses the card on file (D-045). Searching at an airport puts the cars at its rental car center (e.g. "SJC Rental Car Center").
+- **Directions on the pickup map (D-044):** one click routes from the renter's location (or a typed place) and draws the road route, drive time, distance, a leave-by time and turn-by-turn steps; also on native trip pages. Trip cards open the page at #directions and start routing.
+- **Driver documents on the profile (D-043):** required section on Account; counts for every booking and is visible to hosts; inbox task until done; the pickup check is blocked without them.
+- **Inbox:** confirmation and document reminders for every reservation, including Carrus Fleet ones and guests'; a "Messages about this trip" card on trip pages.
+- **Dark mode:** photo captions used `text-white`, which the theme maps to the card color (dark in dark mode); now `text-snow`.
+
+Last full check run (2026-11-29, part 3): lint, typecheck, production build, 112 unit, 60 integration, 31 browser tests, all passed.
+
+## Status as of 2026-11-28
+
+### Milestone C, part 2: pickup preparation (2026-11-28, branch `feat/milestone-c`)
+
+Migration `20261129000001_pickup_prep.sql`.
+
+- **Demo card on file (D-040):** checkout offers "Demo Visa •••• 4242" preselected for every account and guest; "Use a different test card" keeps the decline and slow-approval cards.
+- **Post-booking trip page:** checkout lands on a page with the car, the host (verified badge, since, cars listed, photo), pickup and return place with map, directions link and the host's pickup instructions (new listing field), a "Get ready" checklist, what to do at pickup and at return, and cancellation terms. Also shown on `/trips/[id]`.
+- **Paperwork (D-041):** renters sign a typed-name rental agreement and upload a driver's license and proof of insurance (photo or PDF, content-checked, private `renter-documents` bucket, 10-minute signed links). The host sees status and files on the reservation page and gets inbox messages.
+- **Inbox for everyone (D-042):** `/inbox` lists to-dos (sign, upload, pickup photos; for hosts: respond, prepare car with paperwork status) and messages. Guests get an inbox for bookings made in their browser (signed cookie) and a header bell; notifications are linked to bookings so guests only see their own. Guests can also take the pickup photos.
+
+Last full check run (2026-11-28, part 2): lint, typecheck, 105 unit, 56 integration, 28 browser tests, all passed.
+
+### Milestone C, part 1 (2026-11-28, branch `feat/milestone-c`)
+
+Migration `20261128000001_cancellation_and_avatars.sql`.
+
+- **Cancellation and refunds (D-034):** customers (signed in or guest) cancel from the trip or confirmation page; partners cancel from the reservation page with a required reason. A preview shows the refund before confirming. Free 24 h or more before pickup; inside 24 h one day's rate is kept; pending requests are withdrawn free; host or admin cancellations refund in full. `cancel_booking` frees the car, writes a refund payment row, an audit event and notifications in one transaction.
+- **Trips page:** card grid with photos, countdown and status, a map of upcoming pickups (Leaflet + OpenStreetMap tiles), and separate past/cancelled and demo sections.
+- **Trip planner and cost calculator:** on each upcoming trip and on vehicle pages. Add stops (place search), see the route on a map, miles, drive time, gas or EV charging cost (home or fast charging) and the trip total. Prices come from a built-in table of approximate mid-2026 averages for 24 US metros (D-036), editable by the user, and are labeled as estimates. Stops are saved in the browser.
+- **Search anywhere in the US:** about 30 built-in places plus the free Open-Meteo geocoder for any other US city (D-035). Native Carrus cars are only at SJC; with `PUBLIC_DEMO_LISTINGS=true`, each area shows its own subset of demo cars with prices scaled by a regional price index.
+- **Demo accounts (`/demo`, D-037):** one-click sign-in as a demo partner (verified, three listed cars) or demo customer. Password is derived from the server secret and shown on the page. On by default outside production; set `DEMO_ACCOUNTS=true` in Vercel to enable it live.
+- **Profile photos (D-039):** every user can upload a JPG/PNG/WebP photo (2 MB, checked by content, downscaled in the browser) to the public `avatars` bucket; shown in the header and on Account.
+- **Wider search page:** up to 2400 px wide, cards in an auto-filling grid (1 to 3 columns) whose layout adapts to each card's width.
+- **Join the Fleet landing page:** new hero with random listing photos, benefits, illustrated onboarding steps, a "Cars on Carrus" gallery and **sample** reviews that are clearly labeled as demo content (D-038).
+
+Last full check run (2026-11-28): lint clean, typecheck clean, 100 unit tests, 51 integration tests, 25 browser tests (local Supabase), production build, responsive audit at 6 screen sizes (320 to 2560 px). All passed.
+
+## Earlier status (2026-11-27)
 
 ### Milestone B complete (2026-11-27)
 
@@ -73,15 +141,14 @@ Last full check run (2026-11-14, after the restyle): lint clean, typecheck clean
 ### Simulated or mock (clearly labeled in the UI)
 
 - **Payments:** simulated adapter only. Accepts three demo test cards, stores no card data, moves no money.
-- **Location search:** built-in list of ten Bay Area places, not a live geocoder.
+- **Fuel and charging prices:** approximate regional averages (mid-2026), not live prices.
 - **External rental sources:** none integrated. A fictional "Demo rental source" adapter exists behind `PROVIDER_MODE=native+demo` (off by default) and supports only simulated checkout.
-- **Vehicle images:** generic illustrations tinted by color. Photo upload is not built.
 - **Booked revenue** on the partner dashboard is a sum of simulated payments; no payout ledger.
 - **Emails:** only Supabase Auth emails, caught locally by Mailpit. No booking notifications.
 
 ### Not built yet
 
-- Milestone C: cancellation, return inspection and fee assessment (F7), disputes (F8), refunds, payout ledger, admin reports, Sanjay reservations #1004–#1011. (Pickup inspection, F6, is built above.)
+- Milestone C remainder: disputes (F8), payout ledger, admin reports, Sanjay reservations #1008–#1011. (Pickup inspection F6, return inspection and fees F7, cancellation and refunds are built.)
 - Milestone D remainder: Stripe sandbox, admin MFA, transactional email provider (the notifications outbox is ready for it). Hosting is live.
 - CI runs lint, typecheck, unit tests and build (`ci.yml`) and the database integration tests (`integration.yml`) on pull requests and pushes to `main`. Browser tests still run locally only.
 - Mockup alignment: the Figma mockup (see below) was received after the UI was built. Current styling is the provisional default and does **not** match it yet.
@@ -95,9 +162,9 @@ The mockup conflicts with the handoff in several places; see OPEN_QUESTIONS Q-12
 
 ## Next steps (proposed order)
 
-1. Merge PR #2 (pickup inspection, F6) and build the rest of Milestone C on it: cancellation and refunds first, then return inspection, fees, disputes, payouts.
+1. Finish Milestone C: disputes (F8), payouts.
 2. Milestone D remainder: email provider for the notifications outbox, Stripe sandbox, admin MFA.
-3. Answer the remaining open questions (Q-01, Q-02, Q-04, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
+3. Answer the remaining open questions (Q-01, Q-02, Q-06, Q-07, Q-10 to Q-12, Q-16, Q-17).
 
 ## Environment notes
 

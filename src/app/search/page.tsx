@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { TripWeather } from "@/components/trip-weather";
 import { Bookmark, MapPin } from "lucide-react";
 import { saveSearchAction } from "@/app/actions/account";
 import { CompareHint, CompareTray } from "@/components/compare";
@@ -10,16 +12,26 @@ import { SearchForm } from "@/components/search-form";
 import { Notice, btnSecondary, cardCls, eyebrowCls } from "@/components/ui";
 import { VehicleCard } from "@/components/vehicle-card";
 import { getNow } from "@/lib/clock";
+import { DEFAULT_RADIUS_MILES, isAnyRadius } from "@/lib/radius";
 import { serverEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
 import { enabledAdapters, runSearch } from "@/server/search/service";
 import { SORT_OPTIONS, type SortOption } from "@/server/search/types";
+import { ensureLocation } from "@/server/search/geocode";
 import { validateSearch, type RawParams } from "@/server/search/validator";
 
 export const metadata: Metadata = { title: "Search results" };
 
-const SORT_CHIPS: Record<SortOption, string> = { total_asc: "Lowest total", daily_asc: "Lowest daily rate", distance_asc: "Closest" };
+const SORT_CHIPS: Record<SortOption, string> = {
+  total_asc: "Lowest total",
+  total_desc: "Highest total",
+  daily_asc: "Lowest daily rate",
+  daily_desc: "Highest daily rate",
+  distance_asc: "Closest",
+  year_desc: "Newest",
+  seats_desc: "Most seats",
+};
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 /** One-off flags that should not stick to links or saved searches. */
 const TRANSIENT = new Set(["page", "saved", "external"]);
@@ -31,6 +43,7 @@ const SAVED_NOTES: Record<string, { tone: "success" | "warning" | "error"; text:
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const raw = await searchParams;
+  await ensureLocation(raw.location);
   const validation = validateSearch(raw, getNow());
   const entered = { location: one(raw.location), pickup: one(raw.pickup), return: one(raw.return) };
   const filterErrors = validation.ok ? {} : validation.fieldErrors;
@@ -85,16 +98,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (criteria.make) applied.push(`Make: ${criteria.make}`);
   if (criteria.model) applied.push(`Model: ${criteria.model}`);
   if (criteria.year) applied.push(`Year: ${criteria.year}`);
-  applied.push(`Within ${criteria.radiusMiles} miles`);
+  applied.push(isAnyRadius(criteria.radiusMiles) ? "Any distance" : `Within ${criteria.radiusMiles} miles`);
   const days = result.listings[0]?.price.billableDays;
   const activeCount =
     criteria.vehicleTypes.length +
     [criteria.maxDailyCents, criteria.maxTotalCents, criteria.make, criteria.model, criteria.year].filter((v) => v !== undefined && v !== "").length +
     (criteria.minPassengers > 1 ? 1 : 0) +
-    (criteria.radiusMiles !== 25 ? 1 : 0);
+    (criteria.radiusMiles !== DEFAULT_RADIUS_MILES ? 1 : 0);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[2400px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="sr-only">Vehicles near {criteria.locationLabel}</h1>
       <SearchForm defaults={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, return: criteria.returnLocal }} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[0.92rem]">
@@ -107,15 +120,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </p>
 
       </div>
+      <div className="mt-4">
+        <Suspense fallback={null}>
+          <TripWeather point={criteria.coordinates} pickupAt={criteria.pickupAt} returnAt={criteria.returnAt} timeZone={criteria.timeZone} placeLabel={criteria.locationLabel} compact />
+        </Suspense>
+      </div>
 
       <div className="mt-8 flex flex-col gap-6 lg:grid lg:grid-cols-[auto_1fr] lg:gap-8">
         <FilterSidebar activeCount={activeCount}>
           <FiltersPanel
-            key={JSON.stringify(raw)}
+            // Kept across filter changes (they apply as you type); a new place or dates start fresh.
+            key={`${criteria.locationLabel}|${criteria.pickupLocal}|${criteria.returnLocal}`}
             base={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, ret: criteria.returnLocal }}
             values={{
               types: criteria.vehicleTypes,
-              maxDaily: criteria.maxDailyCents !== undefined ? criteria.maxDailyCents / 100 : 300,
+              maxDaily: criteria.maxDailyCents !== undefined ? criteria.maxDailyCents / 100 : null,
               seats: criteria.minPassengers,
               radius: criteria.radiusMiles,
               make: criteria.make ?? "",
@@ -203,7 +222,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           )}
 
           {result.resultCount > 0 && <CompareHint trip={{ pickup: trip.pickup, ret: trip.ret, location: trip.location }} />}
-          <ul className="space-y-4">
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,38rem),1fr))]">
             {result.listings.map((listing) => (
               <VehicleCard key={listing.id} listing={listing} trip={trip} />
             ))}

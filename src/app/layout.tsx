@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, Bell, CarFront } from "lucide-react";
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/brand";
-import { CompareNavLink } from "@/components/compare";
+import { CompareHotkey, CompareNavLink } from "@/components/compare";
 import { NavLink } from "@/components/nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPreferences } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/server";
+import { guestUnreadCount } from "@/server/inbox";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -34,10 +36,14 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
   if (user) {
     const { count } = await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
     unread = count ?? 0;
+  } else {
+    // Guests get an inbox for the bookings made in this browser (empty until they book).
+    unread = (await guestUnreadCount().catch(() => null)) ?? 0;
   }
+  const showInbox = true;
   return (
     <header className="sticky top-0 z-40 border-b hairline bg-surface/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-3 px-4 py-3 sm:px-6 lg:h-[4.75rem] lg:py-0">
+      <div className="mx-auto flex max-w-[2400px] flex-wrap items-center gap-x-10 gap-y-3 px-4 py-3 sm:px-6 lg:h-[4.75rem] lg:px-8 lg:py-0">
         <Link href="/" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Carrus home">
           <Logo className="logo-invert h-7 w-auto" />
         </Link>
@@ -46,8 +52,12 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
             Search
           </NavLink>
           <CompareNavLink className={navLink} activeClassName={navActive} />
+          <CompareHotkey />
           <NavLink href="/trips" match={["/trips", "/bookings"]} className={navLink} activeClassName={navActive}>
             Trips
+          </NavLink>
+          <NavLink href="/inbox" match={["/inbox"]} className={navLink} activeClassName={navActive}>
+            Inbox
           </NavLink>
           {isPartner && (
             <NavLink href="/partner" match={["/partner"]} className={navLink} activeClassName={navActive}>
@@ -62,11 +72,12 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
         </nav>
         <div className="ml-auto flex items-center gap-2.5">
           <ThemeToggle initial={theme} />
-          {user && (
+          {showInbox && (
             <Link
               href="/inbox"
               className="relative inline-flex size-10 items-center justify-center rounded-full border border-gray-300 text-gray-900 hover:border-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2"
               aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}
+              data-testid="inbox-bell"
             >
               <Bell className="size-[1.1rem]" aria-hidden />
               {unread > 0 && (
@@ -85,9 +96,7 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
           </Link>
           {user ? (
             <Link href="/account" className="group flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Account">
-              <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-brand font-display text-base font-semibold text-brand-contrast transition-transform duration-500 group-hover:scale-105">
-                {(firstName[0] ?? "A").toUpperCase()}
-              </span>
+              <Avatar url={user.avatarUrl} name={firstName || "A"} className="size-10 text-base transition-transform duration-500 group-hover:scale-105" />
               <span aria-hidden className="hidden text-[0.9rem] text-gray-900 md:inline">{firstName}</span>
             </Link>
           ) : (

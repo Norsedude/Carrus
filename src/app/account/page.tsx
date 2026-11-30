@@ -1,33 +1,39 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bookmark, KeyRound, LogOut, Palette, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { ArrowUpRight, Bookmark, CreditCard, IdCard, KeyRound, LogOut, Palette, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { deleteSavedSearchAction } from "@/app/actions/account";
 import { logoutAction } from "@/app/actions/auth";
 import { ProfileForm } from "@/components/auth-forms";
+import { AvatarUploader } from "@/components/avatar-uploader";
 import { WheelArt } from "@/components/illustrations";
+import { DriverDocuments } from "@/components/pickup-prep";
 import { PreferencesForm } from "@/components/preferences-form";
 import { Notice, btnSecondary, cardCls } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { getNow } from "@/lib/clock";
 import { getPreferences } from "@/lib/preferences";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { loadProfileDocuments } from "@/server/booking/pickup-prep";
+import { SAVED_DEMO_CARD } from "@/server/payments/simulated";
 import { KNOWN_LOCATIONS } from "@/server/search/location";
 
 export const metadata: Metadata = { title: "Account" };
 
 const SECTIONS = [
   { id: "profile", label: "Profile", icon: UserRound },
+  { id: "documents", label: "Driver documents", icon: IdCard },
+  { id: "payment", label: "Payment", icon: CreditCard },
   { id: "preferences", label: "Preferences", icon: Palette },
   { id: "saved", label: "Saved searches", icon: Bookmark },
   { id: "access", label: "Access", icon: ShieldCheck },
   { id: "security", label: "Security", icon: KeyRound },
 ];
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({ id, title, badge, children }: { id: string; title: string; badge?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className={`${cardCls} scroll-mt-28 p-6 sm:p-8`}>
-      <h2 id={`${id}-heading`} className="text-2xl">{title}</h2>
+      <h2 id={`${id}-heading`} className="flex flex-wrap items-center gap-3 text-2xl">{title}{badge}</h2>
       <div className="mt-6">{children}</div>
     </section>
   );
@@ -37,15 +43,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("/account");
   const { notice, denied } = await searchParams;
   const db = await createClient();
-  const [{ data: profile }, { data: partner }, { data: bookings }, prefs, { data: savedSearches }] = await Promise.all([
+  const [{ data: profile }, { data: partner }, { data: bookings }, prefs, { data: savedSearches }, documents] = await Promise.all([
     db.from("profiles").select("display_name, phone").eq("id", user.id).maybeSingle(),
     db.from("partners").select("display_name, verification_status").eq("owner_user_id", user.id).maybeSingle(),
     db.from("bookings").select("return_at, state").eq("customer_id", user.id),
     getPreferences(),
     db.from("saved_searches").select("id, name, query, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+    loadProfileDocuments(createAdminClient(), user.id),
   ]);
+  const docsMissing = 2 - documents.length;
   const name = (profile?.display_name || user.email || "").replace(/ \((CUSTOMER|PARTNER)-\d+\)$/, "");
-  const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "C";
   const now = getNow().getTime();
   const upcoming = (bookings ?? []).filter((b) => new Date(b.return_at).getTime() >= now && !["cancelled", "declined", "expired", "payment_failed"].includes(b.state)).length;
   const total = (bookings ?? []).length;
@@ -53,10 +60,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
       <h1 className="sr-only">Account</h1>
-      {(notice === "password-changed" || denied) && (
+      {(notice === "password-changed" || denied || docsMissing > 0) && (
         <div className="mb-6 space-y-3">
           {notice === "password-changed" && <Notice tone="success">Your password was changed.</Notice>}
           {denied && <Notice tone="error">Your account does not have access to that page.</Notice>}
+          {docsMissing > 0 && (
+            <Notice tone="warning" title="Driver documents required">
+              Add your driver&apos;s license and proof of insurance before your next pickup. <a href="#documents" className="font-semibold underline underline-offset-4">Upload them now</a>.
+            </Notice>
+          )}
         </div>
       )}
 
@@ -64,9 +76,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="relative overflow-hidden rounded-3xl bg-night p-7 text-snow sm:p-10">
         <WheelArt className="pointer-events-none absolute -right-6 -top-6 size-48 text-snow opacity-25 sm:size-64" />
         <div className="relative flex flex-wrap items-center gap-6">
-          <span className="flex size-20 items-center justify-center rounded-full bg-snow font-display text-3xl font-semibold text-[#111] sm:size-24 sm:text-4xl">
-            {initials}
-          </span>
+          <AvatarUploader url={user.avatarUrl} name={name || user.email} />
           <div className="min-w-0">
             <p className="font-display text-3xl font-medium sm:text-4xl">{name || "Your account"}</p>
             <p className="mt-1 text-snow/70" data-testid="account-email">{user.email}</p>
@@ -107,6 +117,35 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <div className="max-w-md">
               <ProfileForm displayName={profile?.display_name ?? ""} phone={profile?.phone ?? ""} />
             </div>
+          </Section>
+
+          <Section
+            id="documents"
+            title="Driver documents"
+            badge={
+              docsMissing > 0 ? (
+                <span className="rounded-full bg-red-50 px-2.5 py-0.5 font-sans text-xs font-medium text-red-700">Required</span>
+              ) : (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-sans text-xs font-medium text-emerald-700">Complete</span>
+              )
+            }
+          >
+            <DriverDocuments
+              documents={documents}
+              timeZone="America/Los_Angeles"
+              intro="Every renter needs a valid driver's license and proof of insurance. Save them once here and they count for all of your trips; your host sees them only for your reservations."
+            />
+          </Section>
+
+          <Section id="payment" title="Payment">
+            <div className="flex max-w-md items-center gap-4 rounded-2xl border border-accent bg-accent-soft/40 p-4" data-testid="saved-card">
+              <span className="flex h-11 w-16 shrink-0 items-center justify-center rounded-lg bg-night font-display text-sm font-semibold tracking-wide text-snow">VISA</span>
+              <div className="min-w-0">
+                <p className="font-semibold text-gray-900">Visa •••• {SAVED_DEMO_CARD.number.slice(-4)}</p>
+                <p className="text-sm text-gray-600">Card on file · expires {SAVED_DEMO_CARD.expiry} · used by default at checkout</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-gray-600">Checkout is one tap: this card is preselected for every reservation. You can still choose a different card at checkout. Payments on Carrus are simulated; no real card is charged or stored.</p>
           </Section>
 
           <Section id="preferences" title="Preferences">

@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
+import { PasswordInput } from "@/components/password-input";
 
 // Brutalist-luxury primitives: pill buttons, hairline cards, generous type.
 const btn =
@@ -32,14 +33,25 @@ export function Field({
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-800">
         {label}
       </label>
-      <input
-        {...input}
-        id={id}
-        name={name}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        className={inputCls}
-      />
+      {input.type === "password" ? (
+        <PasswordInput
+          {...input}
+          id={id}
+          name={name}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          className={inputCls}
+        />
+      ) : (
+        <input
+          {...input}
+          id={id}
+          name={name}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          className={inputCls}
+        />
+      )}
       {hint && (
         <p id={`${id}-hint`} className="mt-1 text-xs text-gray-600">
           {hint}

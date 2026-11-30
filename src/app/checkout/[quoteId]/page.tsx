@@ -7,7 +7,9 @@ import { TripSummary } from "@/components/trip-summary";
 import { PageShell, cardCls } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { SAMPLE_CONTACT_NAME, SAMPLE_CONTACT_PHONE, sampleGuestEmail } from "@/lib/sample-contact";
+import { accountCheckoutDefaults } from "@/server/booking/checkout-profile";
 import { getQuoteView } from "@/server/booking/service";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -23,12 +25,13 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
   if (view.status !== "ok") redirect(`/booking/${quoteId}`);
 
   const { quote } = view;
-  const db = await createClient();
-  const { data: profile } = user ? await db.from("profiles").select("display_name, phone").eq("id", user.id).maybeSingle() : { data: null };
-  const fixtureSuffix = / \((CUSTOMER|PARTNER)-\d+\)$/;
+  const account = user ? await accountCheckoutDefaults(createAdminClient(), user) : null;
 
   return (
-    <PageShell title="Checkout" intro={user ? "Confirm your details and pay with a demo card." : "No account needed. Add your email and pay with a demo card."}>
+    <PageShell
+      title="Checkout"
+      intro={user ? "Your details and card on file are filled in. Review and reserve." : "No account needed: add your details and pay with the card on file."}
+    >
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className={`${cardCls} p-5`}>
           <CheckoutForm
@@ -37,15 +40,18 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
             backHref={`/booking/${quote.id}`}
             guest={!user}
             requestMode={quote.vehicle.bookingMode === "request"}
+            docsOnFile={account?.onFile ?? []}
+            fromAccount={Boolean(account?.contactName || account?.contactPhone)}
             initial={{
               idempotencyKey: randomUUID(),
               fieldErrors: {},
               values: {
-                contactName: (profile?.display_name ?? "").replace(fixtureSuffix, ""),
-                contactPhone: profile?.phone ?? "",
+                contactName: account?.contactName || SAMPLE_CONTACT_NAME,
+                contactPhone: account?.contactPhone || SAMPLE_CONTACT_PHONE,
                 cardExpiry: "",
                 cardZip: "",
-                guestEmail: "",
+                guestEmail: user ? "" : sampleGuestEmail(),
+                payWith: "saved",
               },
             }}
           />
