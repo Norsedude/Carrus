@@ -1,3 +1,4 @@
+import { ANY_RADIUS_MILES, DEFAULT_RADIUS_MILES, MAX_RADIUS_MILES } from "@/lib/radius";
 import { MAX_RENTAL_DAYS, billableDays, zonedLocalToUtc } from "@/lib/time";
 import { resolveLocation } from "@/server/search/location";
 import {
@@ -18,9 +19,11 @@ export type ValidationResult =
   | { ok: false; fieldErrors: FieldErrors };
 
 export const SEATS_ERROR = "Enter a whole number from 1 to 15";
-export const DEFAULT_RADIUS_MILES = 25;
+export { DEFAULT_RADIUS_MILES } from "@/lib/radius";
 export const MAX_DAILY_MIN_DOLLARS = 30;
 export const MAX_DAILY_MAX_DOLLARS = 300;
+/** Typed daily limits can go past the slider's $300+ top, for luxury cars. */
+export const MAX_DAILY_TYPED_DOLLARS = 10_000;
 
 function one(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -79,9 +82,11 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
 
   let radiusMiles = DEFAULT_RADIUS_MILES;
   const radiusText = one(raw.radius);
-  if (radiusText) {
+  if (radiusText.toLowerCase() === "any") {
+    radiusMiles = ANY_RADIUS_MILES;
+  } else if (radiusText) {
     const r = wholeNumber(radiusText);
-    if (r === null || r < 1 || r > 500) errors.radius = "Radius must be a whole number from 1 to 500 miles";
+    if (r === null || r < 1 || r > MAX_RADIUS_MILES) errors.radius = `Radius must be a whole number from 1 to ${MAX_RADIUS_MILES} miles, or any distance`;
     else radiusMiles = r;
   }
 
@@ -109,12 +114,12 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
 
   let maxDailyCents: number | undefined;
   const maxDailyText = one(raw.maxDaily);
-  if (maxDailyText) {
+  // "any" (the top of the slider) means no daily limit; a typed amount is used exactly.
+  if (maxDailyText && maxDailyText.toLowerCase() !== "any") {
     const d = wholeNumber(maxDailyText);
-    if (d === null || d < MAX_DAILY_MIN_DOLLARS || d > MAX_DAILY_MAX_DOLLARS || d % 10 !== 0) {
-      errors.maxDaily = `Daily rate limit must be $${MAX_DAILY_MIN_DOLLARS} to $${MAX_DAILY_MAX_DOLLARS} in $10 steps`;
-    } else if (d < MAX_DAILY_MAX_DOLLARS) {
-      // The top of the range means "no daily limit".
+    if (d === null || d < 1 || d > MAX_DAILY_TYPED_DOLLARS) {
+      errors.maxDaily = `Daily rate limit must be a whole dollar amount from $1 to $${MAX_DAILY_TYPED_DOLLARS.toLocaleString("en-US")}`;
+    } else {
       maxDailyCents = d * 100;
     }
   }

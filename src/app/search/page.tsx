@@ -12,6 +12,7 @@ import { SearchForm } from "@/components/search-form";
 import { Notice, btnSecondary, cardCls, eyebrowCls } from "@/components/ui";
 import { VehicleCard } from "@/components/vehicle-card";
 import { getNow } from "@/lib/clock";
+import { DEFAULT_RADIUS_MILES, isAnyRadius } from "@/lib/radius";
 import { serverEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/time";
@@ -89,13 +90,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (criteria.make) applied.push(`Make: ${criteria.make}`);
   if (criteria.model) applied.push(`Model: ${criteria.model}`);
   if (criteria.year) applied.push(`Year: ${criteria.year}`);
-  applied.push(`Within ${criteria.radiusMiles} miles`);
+  applied.push(isAnyRadius(criteria.radiusMiles) ? "Any distance" : `Within ${criteria.radiusMiles} miles`);
   const days = result.listings[0]?.price.billableDays;
   const activeCount =
     criteria.vehicleTypes.length +
     [criteria.maxDailyCents, criteria.maxTotalCents, criteria.make, criteria.model, criteria.year].filter((v) => v !== undefined && v !== "").length +
     (criteria.minPassengers > 1 ? 1 : 0) +
-    (criteria.radiusMiles !== 25 ? 1 : 0);
+    (criteria.radiusMiles !== DEFAULT_RADIUS_MILES ? 1 : 0);
 
   return (
     <main className="mx-auto w-full max-w-[2400px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -125,7 +126,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             base={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, ret: criteria.returnLocal }}
             values={{
               types: criteria.vehicleTypes,
-              maxDaily: criteria.maxDailyCents !== undefined ? criteria.maxDailyCents / 100 : 300,
+              maxDaily: criteria.maxDailyCents !== undefined ? criteria.maxDailyCents / 100 : null,
               seats: criteria.minPassengers,
               radius: criteria.radiusMiles,
               make: criteria.make ?? "",

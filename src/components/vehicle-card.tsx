@@ -6,6 +6,7 @@ import { CompareToggle } from "@/components/compare";
 import { PhotoCredit } from "@/components/photo-credit";
 import { Badge, btnPrimary, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
+import { DEFAULT_RADIUS_MILES, radiusParam } from "@/lib/radius";
 import type { VehicleListing } from "@/server/search/types";
 
 export function vehicleName(l: { year: number; make: string; model: string }): string {
@@ -144,7 +145,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
               <input type="hidden" name="location" value={trip.location} />
               <input type="hidden" name="pickup" value={trip.pickup} />
               <input type="hidden" name="return" value={trip.ret} />
-              <input type="hidden" name="radius" value={trip.radius ?? 25} />
+              <input type="hidden" name="radius" value={radiusParam(trip.radius ?? DEFAULT_RADIUS_MILES)} />
               <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap @xl:w-auto`}>{ownFleet ? "Reserve" : "Demo checkout"}<span className="sr-only">: {name}</span></button>
             </form>
             <a href={listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-sm text-gray-600 underline underline-offset-4 hover:text-gray-900">

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isAnyRadius, radiusParam } from "@/lib/radius";
 import { zonedLocalToUtc } from "@/lib/time";
 import { calculatePrice, type PricingPolicy } from "@/server/pricing/pricing";
 import { applyFilters, sortListings } from "@/server/search/filter";
@@ -80,10 +81,17 @@ describe("SearchValidator", () => {
     const unknown = validateSearch({ ...base, location: "Atlantis" }, NOW);
     expect(unknown.ok).toBe(false);
   });
-  it("defaults radius to 25 miles and treats the $300 top of range as no daily limit", () => {
-    const v = validateSearch({ ...base, maxDaily: "300" }, NOW);
+  it("defaults radius to 25 miles; 'any' (the $300+ top of the slider) is no daily limit; typed amounts are exact", () => {
+    const v = validateSearch({ ...base, maxDaily: "any" }, NOW);
     expect(v.ok && v.criteria.radiusMiles).toBe(25);
     expect(v.ok && v.criteria.maxDailyCents).toBeUndefined();
+    const typed = validateSearch({ ...base, maxDaily: "145" }, NOW);
+    expect(typed.ok && typed.criteria.maxDailyCents).toBe(14_500);
+    const luxury = validateSearch({ ...base, maxDaily: "450" }, NOW);
+    expect(luxury.ok && luxury.criteria.maxDailyCents).toBe(45_000);
+    expect(validateSearch({ ...base, maxDaily: "0" }, NOW).ok).toBe(false);
+    expect(validateSearch({ ...base, maxDaily: "12.5" }, NOW).ok).toBe(false);
+    expect(validateSearch({ ...base, radius: "37" }, NOW).ok).toBe(true);
   });
   it("resolves SJC and San Jose to different places", () => {
     expect(resolveLocation("SJC")?.id).toBe("sjc");
@@ -117,6 +125,14 @@ describe("VehicleFilter: Sanjay cases", () => {
     expect(distanceMiles(SAN_JOSE, twelve.coordinates)).toBeCloseTo(12.0, 3);
     expect(search({ radius: "12" })).toContain("F-150");
     expect(search({ radius: "11" })).not.toContain("F-150");
+  });
+  it("radius goes up to 500 miles, then 'any' means no distance limit", () => {
+    expect(validateSearch({ ...base, radius: "500" }, NOW).ok).toBe(true);
+    expect(validateSearch({ ...base, radius: "501" }, NOW).ok).toBe(false);
+    const any = validateSearch({ ...base, radius: "any" }, NOW);
+    expect(any.ok && isAnyRadius(any.criteria.radiusMiles)).toBe(true);
+    expect(any.ok && radiusParam(any.criteria.radiusMiles)).toBe("any");
+    expect(search({ radius: "any" })).toHaveLength(7);
   });
   it("filters by make, model and year case-insensitively", () => {
     expect(search({ make: "toyota" })).toEqual(["RAV4", "Sienna"]);

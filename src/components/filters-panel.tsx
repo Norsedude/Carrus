@@ -4,20 +4,60 @@ import Form from "next/form";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { btnSecondary, inputCls } from "@/components/ui";
+import { ANY_RADIUS_MILES, DEFAULT_RADIUS_MILES as DEFAULT_RADIUS, MAX_RADIUS_MILES, RADIUS_OPTIONS, RADIUS_STOPS, isAnyRadius, radiusParam } from "@/lib/radius";
 
 const TYPES = ["Sedan", "SUV", "Sports", "Luxury", "Minivan", "Van", "Truck"];
 const SEATS_ERROR = "Enter a whole number from 1 to 15";
 const MIN_DAILY = 30;
+/** Top of the price slider: "$300+", no daily limit. */
 const MAX_DAILY = 300;
-export const RADIUS_OPTIONS = [5, 10, 25, 50, 100, 200, 300, 500];
-const DEFAULT_RADIUS = 25;
+/** Typed daily limits can go past the slider (matches the server's limit). */
+const MAX_DAILY_TYPED = 10_000;
+const DAILY_ERROR = `Enter a whole dollar amount from $1 to $${MAX_DAILY_TYPED.toLocaleString("en-US")}, or leave it empty for no limit`;
+const RADIUS_ERROR = `Enter whole miles from 1 to ${MAX_RADIUS_MILES}, or leave it empty for any distance`;
 /** Wait this long after typing or sliding before updating results. */
 const TYPING_MS = 700;
 const SLIDING_MS = 350;
 
+/** A typed amount: empty or "any" is no limit (null), else a whole number 1..max. */
+function parseAmount(text: string, max: number): number | null | "invalid" {
+  const t = text.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (t === "" || t.toLowerCase() === "any") return null;
+  if (!/^\d+$/.test(t)) return "invalid";
+  const n = Number(t);
+  return n >= 1 && n <= max ? n : "invalid";
+}
+
+/** Small text box next to a slider for typing an exact value. */
+function AmountField({
+  id, label, text, error, prefix, suffix, placeholder, onType, onBlur,
+}: {
+  id: string; label: string; text: string; error: string; prefix?: string; suffix: string; placeholder: string;
+  onType: (text: string) => void; onBlur: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <label htmlFor={id} className="text-sm text-gray-700">{label}</label>
+      <span className="flex items-center gap-1.5 text-sm text-gray-500">
+        {prefix && <span aria-hidden>{prefix}</span>}
+        <input
+          id={id} inputMode="numeric" autoComplete="off" value={text} placeholder={placeholder}
+          onChange={(e) => onType(e.target.value)}
+          onBlur={onBlur}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-error`}
+          className={`${inputCls} w-24 py-1.5 text-right font-display text-base tabular-nums`}
+        />
+        <span aria-hidden>{suffix}</span>
+      </span>
+    </div>
+  );
+}
+
 export type FilterValues = {
   types: string[];
-  maxDaily: number;
+  /** Null: no daily limit. */
+  maxDaily: number | null;
   seats: number;
   radius: number;
   make: string;
@@ -45,6 +85,8 @@ function Section({ title, summary, defaultOpen = true, children }: { title: stri
 
 const chip =
   "inline-block rounded-full border border-gray-300 px-3.5 py-1.5 text-sm text-gray-700 transition-all duration-300 hover:border-gray-900 peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-contrast peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
+const chipButton =
+  "cursor-pointer rounded-full border border-gray-300 px-3.5 py-1.5 text-sm text-gray-700 transition-all duration-300 hover:border-gray-900 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /**
  * Result filters. A GET form so filters stay in the URL; the server
@@ -68,8 +110,12 @@ export function FiltersPanel({
   const [lastValidSeats, setLastValidSeats] = useState(values.seats);
   const [seatsError, setSeatsError] = useState(errors.seats ?? "");
   const [maxDaily, setMaxDaily] = useState(values.maxDaily);
+  const [dailyText, setDailyText] = useState(values.maxDaily === null ? "" : String(values.maxDaily));
+  const [dailyError, setDailyError] = useState(errors.maxDaily ?? "");
   const [types, setTypes] = useState<string[]>(values.types);
   const [radius, setRadius] = useState(values.radius);
+  const [radiusText, setRadiusText] = useState(isAnyRadius(values.radius) ? "" : String(values.radius));
+  const [radiusError, setRadiusError] = useState(errors.radius ?? "");
   // Bumped to search after React has rendered the new control values.
   const [pending, setPending] = useState(0);
   const rejectedSeats = useRef(false);
@@ -111,14 +157,64 @@ export function FiltersPanel({
     apply(SLIDING_MS);
   }
 
+  /** Slider: snaps to its $10 steps; the top is "$300+", no limit. */
+  function slideDaily(value: number) {
+    const next = value >= MAX_DAILY ? null : value;
+    setMaxDaily(next);
+    setDailyText(next === null ? "" : String(next));
+    setDailyError("");
+    apply(SLIDING_MS);
+  }
+  /** Typed: any whole dollar amount, used exactly; empty means no limit. */
+  function typeDaily(text: string) {
+    setDailyText(text);
+    const next = parseAmount(text, MAX_DAILY_TYPED);
+    if (next === "invalid") return setDailyError(DAILY_ERROR);
+    setDailyError("");
+    if (next !== maxDaily) {
+      setMaxDaily(next);
+      apply(TYPING_MS);
+    }
+  }
+
+  /** Slider: snaps to its stops; the top is "500+", any distance. */
+  function slideRadius(miles: number) {
+    setRadius(miles);
+    setRadiusText(isAnyRadius(miles) ? "" : String(miles));
+    setRadiusError("");
+    apply(SLIDING_MS);
+  }
+  function pickRadius(miles: number) {
+    setRadius(miles);
+    setRadiusText(String(miles));
+    setRadiusError("");
+    apply();
+  }
+  /** Typed: any whole number of miles up to 500; empty means any distance. */
+  function typeRadius(text: string) {
+    setRadiusText(text);
+    const next = parseAmount(text, MAX_RADIUS_MILES);
+    if (next === "invalid") return setRadiusError(RADIUS_ERROR);
+    setRadiusError("");
+    const miles = next ?? ANY_RADIUS_MILES;
+    if (miles !== radius) {
+      setRadius(miles);
+      apply(TYPING_MS);
+    }
+  }
+
   /** Back to no filters (default radius), then search. */
   function clearAll() {
     setTypes([]);
-    setMaxDaily(MAX_DAILY);
+    setMaxDaily(null);
+    setDailyText("");
+    setDailyError("");
     setLastValidSeats(1);
     setSeatsText("1");
     setSeatsError("");
     setRadius(DEFAULT_RADIUS);
+    setRadiusText(String(DEFAULT_RADIUS));
+    setRadiusError("");
     for (const name of ["maxTotal", "make", "model", "year"]) {
       const field = form.current?.elements.namedItem(name);
       if (field instanceof HTMLInputElement) field.value = "";
@@ -128,7 +224,9 @@ export function FiltersPanel({
 
   const stepBtn = "flex size-10 items-center justify-center rounded-full border border-gray-300 text-lg text-gray-900 hover:border-gray-900 disabled:opacity-40";
   const specific = [values.make, values.model, values.year].filter(Boolean).join(" ");
-  const radiusChoices = RADIUS_OPTIONS.includes(radius) ? RADIUS_OPTIONS : [...RADIUS_OPTIONS, radius].sort((a, b) => a - b);
+  // A radius typed into the URL (e.g. 12) gets its own slider stop.
+  const stops = RADIUS_STOPS.includes(radius) ? RADIUS_STOPS : [...RADIUS_STOPS, radius].sort((a, b) => a - b);
+  const stopIndex = stops.indexOf(radius);
 
   return (
     <Form
@@ -176,25 +274,26 @@ export function FiltersPanel({
         </fieldset>
       </Section>
 
-      <Section title="Price" summary={maxDaily === MAX_DAILY ? "Any" : `≤ $${maxDaily}/day`}>
-        <label htmlFor="maxDaily" className="flex items-baseline justify-between text-sm text-gray-700">
-          Max per day
-          <output htmlFor="maxDaily" className="font-display text-lg tabular-nums text-gray-900">
-            ${maxDaily}{maxDaily === MAX_DAILY ? "+" : ""}
-          </output>
-        </label>
-        <input
-          id="maxDaily" name="maxDaily" type="range" min={MIN_DAILY} max={MAX_DAILY} step={10}
-          value={maxDaily}
-          onChange={(e) => {
-            setMaxDaily(Number(e.target.value));
-            apply(SLIDING_MS);
-          }}
-          className="mt-2 w-full"
-          aria-describedby="maxDaily-hint"
+      <Section title="Price" summary={maxDaily === null ? "Any" : `≤ $${maxDaily}/day`}>
+        <input type="hidden" name="maxDaily" value={maxDaily === null ? "any" : String(maxDaily)} />
+        <AmountField
+          id="maxDaily" label="Max per day" text={dailyText} error={dailyError} prefix="$" suffix="/day" placeholder={`${MAX_DAILY}+`}
+          onType={typeDaily}
+          onBlur={() => dailyError && setDailyText(maxDaily === null ? "" : String(maxDaily))}
         />
-        <p id="maxDaily-hint" className="sr-only">Per day, before fees.{maxDaily === MAX_DAILY ? " No limit." : ""}</p>
-        {errors.maxDaily && <p className="mt-1 text-sm font-medium text-red-700">{errors.maxDaily}</p>}
+        <input
+          id="maxDaily-slider" type="range" min={MIN_DAILY} max={MAX_DAILY} step={10}
+          value={Math.min(MAX_DAILY, Math.max(MIN_DAILY, maxDaily ?? MAX_DAILY))}
+          onChange={(e) => slideDaily(Number(e.target.value))}
+          aria-label="Max per day slider"
+          aria-valuetext={maxDaily === null ? "No daily limit" : `Up to $${maxDaily} per day`}
+          className="mt-2 w-full"
+        />
+        <div className="mt-1 flex justify-between text-xs text-gray-500" aria-hidden>
+          <span>${MIN_DAILY}</span>
+          <span>${MAX_DAILY}+</span>
+        </div>
+        <p id="maxDaily-error" role="status" className="mt-1 text-sm font-medium text-red-700 empty:hidden">{dailyError}</p>
 
         <label htmlFor="maxTotal" className="mb-1.5 mt-4 block text-sm text-gray-700">Trip budget (total, $)</label>
         <input id="maxTotal" name="maxTotal" inputMode="numeric" defaultValue={values.maxTotal} placeholder="No limit" onChange={() => apply(TYPING_MS)} className={inputCls} aria-invalid={errors.maxTotal ? true : undefined} />
@@ -224,29 +323,39 @@ export function FiltersPanel({
         <p id="seats-error" role="status" className="mt-1 min-h-5 text-sm font-medium text-red-700">{seatsError}</p>
       </Section>
 
-      <Section title="Distance" summary={`Within ${radius} mi`}>
-        <fieldset>
-          <legend className="mb-2 block text-sm text-gray-700">Search radius</legend>
-          <div className="flex flex-wrap gap-2">
-            {radiusChoices.map((r) => (
-              <label key={r} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name="radius"
-                  value={r}
-                  checked={radius === r}
-                  onChange={() => {
-                    setRadius(r);
-                    apply();
-                  }}
-                  className="peer sr-only"
-                />
-                <span className={chip}>{r} mi</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {errors.radius && <p className="mt-1 text-sm font-medium text-red-700">{errors.radius}</p>}
+      <Section title="Distance" summary={isAnyRadius(radius) ? "Any distance" : `Within ${radius} mi`}>
+        <input type="hidden" name="radius" value={radiusParam(radius)} />
+        <AmountField
+          id="radius" label="Search radius" text={radiusText} error={radiusError} suffix="mi" placeholder={`${MAX_RADIUS_MILES}+`}
+          onType={typeRadius}
+          onBlur={() => radiusError && setRadiusText(isAnyRadius(radius) ? "" : String(radius))}
+        />
+        <input
+          id="radius-slider" type="range" min={0} max={stops.length - 1} step={1}
+          value={stopIndex}
+          onChange={(e) => slideRadius(stops[Number(e.target.value)])}
+          aria-label="Search radius slider"
+          aria-valuetext={isAnyRadius(radius) ? `Any distance, more than ${MAX_RADIUS_MILES} miles` : `Within ${radius} miles`}
+          className="mt-2 w-full"
+        />
+        <div className="mt-1 flex justify-between text-xs text-gray-500" aria-hidden>
+          <span>{stops[0]} mi</span>
+          <span>{MAX_RADIUS_MILES}+ mi</span>
+        </div>
+        <div role="group" aria-label="Quick radius choices" className="mt-3 flex flex-wrap gap-2">
+          {RADIUS_OPTIONS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={radius === r}
+              onClick={() => pickRadius(r)}
+              className={chipButton}
+            >
+              {r} mi
+            </button>
+          ))}
+        </div>
+        <p id="radius-error" role="status" className="mt-1 text-sm font-medium text-red-700 empty:hidden">{radiusError}</p>
       </Section>
 
       <Section title="Specific vehicle" summary={specific || "Optional"} defaultOpen={Boolean(specific) || Boolean(errors.year)}>

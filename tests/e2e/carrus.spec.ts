@@ -104,9 +104,41 @@ test.describe("search", () => {
     await filters.getByText("SUV", { exact: true }).click();
     await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
 
-    for (const r of [5, 10, 25, 50, 100, 200, 300, 500]) await expect(filters.getByRole("radio", { name: `${r} mi`, exact: true })).toBeAttached();
-    await filters.getByText("100 mi", { exact: true }).click();
+    for (const r of [5, 10, 25, 50, 100, 200, 300, 500]) await expect(filters.getByRole("button", { name: `${r} mi`, exact: true })).toBeAttached();
+    await filters.getByRole("button", { name: "100 mi", exact: true }).click();
     await expect(page).toHaveURL(/radius=100/);
+    await expect(filters.getByRole("button", { name: "100 mi", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // The slider snaps to its stops; its top end is "500+", no distance limit.
+    const radiusBox = filters.getByRole("textbox", { name: "Search radius" });
+    await expect(radiusBox).toHaveValue("100");
+    await filters.getByRole("slider", { name: "Search radius slider" }).focus();
+    await page.keyboard.press("End");
+    await expect(radiusBox).toHaveValue("");
+    await expect(radiusBox).toHaveAttribute("placeholder", "500+");
+    await expect(page).toHaveURL(/radius=any/);
+    await expect(page.getByTestId("result-count")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(radiusBox).toHaveValue("500");
+    await expect(page).toHaveURL(/radius=500/);
+    // An exact distance can be typed; a bad one is explained and not searched.
+    await radiusBox.fill("37");
+    await expect(page).toHaveURL(/radius=37/);
+    await radiusBox.fill("900");
+    await expect(filters.getByText(/Enter whole miles from 1 to 500/)).toBeVisible();
+    await radiusBox.blur();
+    await expect(radiusBox).toHaveValue("37");
+
+    // Price: the slider snaps to $10 steps and "$300+"; a typed amount is used exactly.
+    const dailyBox = filters.getByRole("textbox", { name: "Max per day" });
+    await expect(dailyBox).toHaveValue("");
+    await filters.getByRole("slider", { name: "Max per day slider" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(dailyBox).toHaveValue("290");
+    await expect(page).toHaveURL(/maxDaily=290/);
+    await dailyBox.fill("145");
+    await expect(page).toHaveURL(/maxDaily=145/);
+    await dailyBox.fill("");
+    await expect(page).toHaveURL(/maxDaily=any/);
 
     const specific = filters.locator("details", { has: page.getByText("Specific vehicle", { exact: true }) });
     await expect(specific).not.toHaveAttribute("open", "");
