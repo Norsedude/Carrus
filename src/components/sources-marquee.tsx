@@ -1,13 +1,13 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Rolling strip of the rental companies and marketplaces Carrus is designed
 // to search (from the team's presentation and mockup). They are shown as
 // plain wordmarks, not official logo artwork, and none is connected yet:
 // every bookable vehicle today comes from Carrus Rental Partners. The note
-// under the strip says so. Pausable; static when reduced motion is preferred.
+// under the strip says so. Pauses itself when scrolled out of view; static when
+// reduced motion is preferred.
 const SOURCES: { name: string; className: string }[] = [
   { name: "Budget", className: "font-bold" },
   { name: "enterprise", className: "font-bold lowercase" },
@@ -21,24 +21,22 @@ const SOURCES: { name: string; className: string }[] = [
 ];
 
 export function SourcesMarquee({ connectedSources = [] }: { connectedSources?: string[] }) {
-  const [paused, setPaused] = useState(false);
+  // Scrolls only while on screen; off screen it holds still and costs nothing.
+  const strip = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
     <section aria-labelledby="sources-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="sources-heading" className="text-sm font-medium text-gray-500">
-          Built to search them all
-        </h2>
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          aria-pressed={paused}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-gray-600 hover:text-gray-900 focus-visible:outline-2 motion-reduce:hidden"
-        >
-          {paused ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
-          {paused ? "Resume" : "Pause"}
-        </button>
-      </div>
-      <div className={`mt-5 overflow-hidden ${paused ? "marquee-paused" : ""}`}>
+      <h2 id="sources-heading" className="text-sm font-medium text-gray-500">
+        Built to search them all
+      </h2>
+      <div ref={strip} className={`mt-5 overflow-hidden ${onScreen ? "" : "marquee-paused"}`}>
         <ul className="marquee-track flex w-max items-center gap-20 pr-20" aria-label="Rental sources Carrus is designed to search">
           {[...SOURCES, ...SOURCES].map((s, i) => (
             <li

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TripWeather } from "@/components/trip-weather";
-import { Bookmark, MapPin } from "lucide-react";
+import { ArrowUpDown, Bookmark, ChevronDown, MapPin } from "lucide-react";
 import { saveSearchAction } from "@/app/actions/account";
 import { CompareHint, CompareTray } from "@/components/compare";
 import { FilterSidebar } from "@/components/filter-sidebar";
@@ -168,24 +168,34 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </ul>
           </div>
 
-          <nav aria-label="Sort results" className="flex flex-wrap items-center gap-2.5">
-            <span className="text-sm text-gray-500">Sort</span>
-            {SORT_OPTIONS.map((option) => {
-              const active = criteria.sort === option;
-              return (
-                <Link
-                  key={option}
-                  href={hrefWith({ sort: option })}
-                  aria-current={active ? "true" : undefined}
-                  className={`rounded-full border px-4 py-1.5 text-[0.88rem] focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                    active ? "border-accent bg-accent font-medium text-accent-contrast" : "border-gray-300 text-gray-700 hover:border-gray-900 hover:text-gray-900"
-                  }`}
-                >
-                  {SORT_CHIPS[option]}
-                </Link>
-              );
-            })}
-          </nav>
+          {/* Sort starts folded to one button showing the current order; open it to pick another. */}
+          <details className="group/sort" data-testid="sort-panel">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-gray-300 px-4 py-1.5 text-[0.88rem] text-gray-700 hover:border-gray-900 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+              <ArrowUpDown className="size-4" aria-hidden />
+              <span className="group-open/sort:hidden">
+                Sort: <span className="font-medium text-gray-900">{SORT_CHIPS[criteria.sort]}</span>
+              </span>
+              <span className="hidden group-open/sort:inline">Hide sort options</span>
+              <ChevronDown className="size-4 transition-transform duration-300 group-open/sort:rotate-180" aria-hidden />
+            </summary>
+            <nav aria-label="Sort results" className="mt-3 flex flex-wrap items-center gap-2.5">
+              {SORT_OPTIONS.map((option) => {
+                const active = criteria.sort === option;
+                return (
+                  <Link
+                    key={option}
+                    href={hrefWith({ sort: option })}
+                    aria-current={active ? "true" : undefined}
+                    className={`rounded-full border px-4 py-1.5 text-[0.88rem] focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                      active ? "border-accent bg-accent font-medium text-accent-contrast" : "border-gray-300 text-gray-700 hover:border-gray-900 hover:text-gray-900"
+                    }`}
+                  >
+                    {SORT_CHIPS[option]}
+                  </Link>
+                );
+              })}
+            </nav>
+          </details>
 
           {!validation.ok && (
             <Notice tone="warning" title="Some filters were not applied">

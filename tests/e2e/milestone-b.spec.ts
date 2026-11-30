@@ -31,7 +31,7 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await login(page, "test.customer");
   await page.goto(SEARCH);
   await expect(card(page, "CAR-002").getByText("Host approval")).toBeVisible();
-  await card(page, "CAR-002").getByRole("link", { name: /View deal/ }).click();
+  await card(page, "CAR-002").getByRole("link", { name: /View details/ }).click();
   await expect(page.getByRole("heading", { name: "Availability" })).toBeVisible();
   await expect(page.locator('[data-status="available"]').first()).toBeVisible();
   await page.getByRole("button", { name: "Request to book" }).click();
@@ -61,7 +61,8 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await expect(page.locator('[data-testid="notification"][data-kind="booking.approved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: /Inbox, \d+ unread/ })).toBeVisible();
   await page.getByRole("button", { name: "Mark all as read" }).click();
-  await expect(page.getByTestId("inbox-bell")).toHaveAttribute("aria-label", "Inbox");
+  // No unread left; open to-dos (if any) can still show.
+  await expect(page.getByTestId("inbox-bell")).toHaveAttribute("aria-label", /^Inbox(, \d+ to do)?$/);
 });
 
 test("saved searches: save from results, reopen and delete from the account page", async ({ page }) => {

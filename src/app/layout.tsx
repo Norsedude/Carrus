@@ -10,8 +10,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPreferences } from "@/lib/preferences";
-import { createClient } from "@/lib/supabase/server";
-import { guestUnreadCount } from "@/server/inbox";
+import { openTaskCount } from "@/lib/pickup-tasks";
+import { loadInbox } from "@/server/inbox";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,14 +32,14 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
   const user = await getSessionUser();
   const isPartner = user?.roles.includes("partner");
   const firstName = (user?.displayName || user?.email || "").replace(/\s*\(.*\)$/, "").split(/[\s@]/)[0];
-  let unread = 0;
-  if (user) {
-    const { count } = await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
-    unread = count ?? 0;
-  } else {
-    // Guests get an inbox for the bookings made in this browser (empty until they book).
-    unread = (await guestUnreadCount().catch(() => null)) ?? 0;
-  }
+  // Unread messages and open to-dos (paperwork, pickup photos, host tasks), so the
+  // header can say whether anything is waiting. Guests get an inbox for the bookings
+  // made in this browser. A failed lookup just shows no indicator.
+  const inbox = await loadInbox().catch(() => null);
+  const unread = inbox?.unread ?? 0;
+  const todo = inbox ? inbox.groups.reduce((sum, g) => sum + openTaskCount(g.tasks), 0) + inbox.hostTasks.length + (inbox.profileMissing.length ? 1 : 0) : 0;
+  const waiting = unread > 0 || todo > 0;
+  const inboxLabel = unread ? `Inbox, ${unread} unread` : todo ? `Inbox, ${todo} to do` : "Inbox";
   const showInbox = true;
   return (
     <header className="sticky top-0 z-40 border-b hairline bg-surface/85 backdrop-blur-md">
@@ -58,6 +58,8 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
           </NavLink>
           <NavLink href="/inbox" match={["/inbox"]} className={navLink} activeClassName={navActive}>
             Inbox
+            {waiting && <span aria-hidden className="ml-1.5 inline-block size-2 -translate-y-0.5 rounded-full bg-accent align-middle" data-testid="inbox-dot" />}
+            {waiting && <span className="sr-only"> ({unread ? `${unread} unread` : `${todo} to do`})</span>}
           </NavLink>
           {isPartner && (
             <NavLink href="/partner" match={["/partner"]} className={navLink} activeClassName={navActive}>
@@ -76,15 +78,17 @@ async function Header({ theme }: { theme: "light" | "dark" | "system" }) {
             <Link
               href="/inbox"
               className="relative inline-flex size-10 items-center justify-center rounded-full border border-gray-300 text-gray-900 hover:border-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2"
-              aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}
+              aria-label={inboxLabel}
               data-testid="inbox-bell"
             >
               <Bell className="size-[1.1rem]" aria-hidden />
-              {unread > 0 && (
-                <span aria-hidden className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 justify-center rounded-full bg-accent px-1 text-[0.65rem] font-bold leading-5 text-accent-contrast">
+              {unread > 0 ? (
+                <span aria-hidden className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 justify-center rounded-full bg-accent px-1 text-[0.65rem] font-bold leading-5 text-accent-contrast ring-2 ring-surface">
                   {unread > 9 ? "9+" : unread}
                 </span>
-              )}
+              ) : todo > 0 ? (
+                <span aria-hidden className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-surface" />
+              ) : null}
             </Link>
           )}
           <Link

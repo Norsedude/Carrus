@@ -135,7 +135,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
         </p>
         {native ? (
           <Link href={vehicleHref(listing.id, trip)} className={`${btnPrimary} mt-3 w-full @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3`}>
-            View deal<span className="sr-only">: {name}</span>
+            View details<span className="sr-only">: {name}</span>
           </Link>
         ) : listing.sourceUrl ? (
           <>
