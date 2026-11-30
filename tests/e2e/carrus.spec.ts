@@ -181,7 +181,10 @@ test.describe("compare", () => {
     await expect(page.getByTestId("compare-total")).toHaveText(["$240.00", "$270.00"]);
 
     await page.goto(SEARCH);
+    // Wait until the page has loaded the saved comparison; a click before that is reset.
+    await expect(card(page, "CAR-001").getByRole("checkbox", { name: /Compare/ })).toBeChecked();
     await card(page, "CAR-003").getByRole("checkbox", { name: /Compare/ }).click();
+    await expect(card(page, "CAR-003").getByRole("checkbox", { name: /Compare/ })).toBeChecked();
     await card(page, "CAR-004").getByRole("checkbox", { name: /Compare/ }).click();
     await expect(card(page, "CAR-004").getByText("You can compare up to 3 vehicles")).toBeVisible();
     await page.getByRole("link", { name: /^Compare/ }).first().click();
