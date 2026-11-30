@@ -89,16 +89,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"bookings": {
+                },"booking_charges": {
                   Row: {
-                    "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"contact_name": string,"contact_phone": string,"created_at": string,"customer_id": string,"decline_reason": string | null,"id": string,"partner_approved_at": string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id": string | null,"ready_at": string | null,"ready_by": string | null,"reference": string,"refund_cents": number | null,"respond_by": string | null,"return_at": string,"state": string,"total_cents": number,"updated_at": string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                    "amount_cents": number,"booking_id": string,"created_at": string,"id": string,"kind": string,"reason": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id": string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference": string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at": string,"state": string,"total_cents": number,"updated_at"?: string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                    "amount_cents": number,"booking_id": string,"created_at"?: string,"id"?: string,"kind": string,"reason": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id"?: string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id"?: string,"pickup_at"?: string,"price_snapshot"?: NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference"?: string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at"?: string,"state"?: string,"total_cents"?: number,"updated_at"?: string,"vehicle_id"?: string,"vehicle_snapshot"?: NonNullable<Json>
+                    "amount_cents"?: number,"booking_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"reason"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_charges_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bookings": {
+                  Row: {
+                    "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"contact_name": string,"contact_phone": string,"created_at": string,"customer_id": string,"decline_reason": string | null,"id": string,"partner_approved_at": string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id": string | null,"ready_at": string | null,"ready_by": string | null,"reference": string,"refund_cents": number | null,"respond_by": string | null,"return_at": string,"returned_at": string | null,"state": string,"total_cents": number,"updated_at": string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id": string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference": string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at": string,"returned_at"?: string | null,"state": string,"total_cents": number,"updated_at"?: string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
+                  }
+                  Update: {
+                    "cancellation_fee_cents"?: number | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"customer_id"?: string,"decline_reason"?: string | null,"id"?: string,"partner_approved_at"?: string | null,"partner_id"?: string,"pickup_at"?: string,"price_snapshot"?: NonNullable<Json>,"quote_id"?: string | null,"ready_at"?: string | null,"ready_by"?: string | null,"reference"?: string,"refund_cents"?: number | null,"respond_by"?: string | null,"return_at"?: string,"returned_at"?: string | null,"state"?: string,"total_cents"?: number,"updated_at"?: string,"vehicle_id"?: string,"vehicle_snapshot"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -518,6 +538,9 @@ isOneToOne: false
                            },
 "record_pickup_inspection":
 { Args: { "_actor": string,"_booking": string,"_cleanliness": string,"_exterior_damage": string,"_fuel_level": string,"_photos": Json }; Returns: string
+                           },
+"record_return_inspection":
+{ Args: { "_actor": string,"_booking": string,"_cleanliness": string,"_exterior_damage": string,"_fuel_level": string,"_photos": Json }; Returns: Json
                            },
 "respond_to_booking":
 { Args: { "_approve": boolean,"_booking": string,"_reason"?: string }; Returns: Json

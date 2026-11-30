@@ -150,7 +150,8 @@ describe("TC-PC03 and TC-PC04: rejected uploads save nothing", () => {
 describe("Sanjay seed", () => {
   it("keeps the TST units out of search and leaves #1001 confirmed", async () => {
     const codes = (await admin.from("vehicles").select("public_code, lifecycle_status").like("public_code", "TST-%")).data ?? [];
-    expect(codes.map((c) => c.lifecycle_status)).toEqual(["archived", "archived", "archived"]);
+    expect(codes).toHaveLength(7);
+    expect(new Set(codes.map((c) => c.lifecycle_status))).toEqual(new Set(["archived"]));
     expect((await booking("#1001")).state).toBe("confirmed");
   });
 });
