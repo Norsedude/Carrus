@@ -156,16 +156,19 @@ export default async function TripsPage() {
         </div>
       </Link>
       {!dim && (
-        <div className="flex gap-2 border-t hairline p-3">
-          <Link href={t.href} className={`${btnSecondary} flex-1 justify-center px-3 text-sm`}>Details</Link>
-          {t.coords && (
-            <Link href={`${t.href}#directions`} className={`${btnPrimary} flex-1 justify-center px-3 text-sm`} data-testid="trip-directions">
-              <Navigation className="size-4" aria-hidden /> Directions
-            </Link>
-          )}
+        <div className="flex flex-col gap-2 border-t hairline p-3">
+          <div className="flex gap-2">
+            <Link href={t.href} className={`${btnSecondary} flex-1 justify-center px-3 text-sm`}>Details</Link>
+            {t.coords && (
+              <Link href={`${t.href}#directions`} className={`${btnPrimary} flex-1 justify-center px-3 text-sm`} data-testid="trip-directions">
+                <Navigation className="size-4" aria-hidden /> Directions
+              </Link>
+            )}
+          </div>
+          {/* Own full-width row so it sits centered under the other actions. */}
           {t.cancelHref && (
-            <Link href={t.cancelHref} className={`${btnSecondary} justify-center px-3 text-sm text-red-700`} data-testid="trip-cancel" aria-label={`Cancel reservation ${t.reference}`}>
-              Cancel
+            <Link href={t.cancelHref} className={`${btnSecondary} w-full justify-center px-3 text-center text-sm text-red-700 hover:border-red-700`} data-testid="trip-cancel" aria-label={`Cancel reservation ${t.reference}`}>
+              Cancel reservation
             </Link>
           )}
         </div>

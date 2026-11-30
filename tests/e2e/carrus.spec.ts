@@ -153,13 +153,21 @@ test.describe("search", () => {
 
     await expect(page.getByTestId("listed-by").first()).toContainText("Listed by");
 
+    // Sort is folded to one button until opened, and folds again after choosing.
+    const sortPanel = page.getByTestId("sort-panel");
     const sorts = page.getByRole("navigation", { name: "Sort results" });
+    await expect(sorts).toBeHidden();
+    await sortPanel.getByText(/Sort: Lowest total/).click();
     for (const name of ["Lowest total", "Highest total", "Lowest daily rate", "Highest daily rate", "Closest", "Newest", "Most seats"]) {
       await expect(sorts.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await sorts.getByRole("link", { name: "Highest total", exact: true }).click();
     await expect(page).toHaveURL(/sort=total_desc/);
+    await expect(sortPanel.getByText(/Sort: Highest total/)).toBeVisible();
+    await sortPanel.getByText(/Sort: Highest total/).click();
     await expect(sorts.getByRole("link", { name: "Highest total", exact: true })).toHaveAttribute("aria-current", "true");
+    await sortPanel.getByText("Hide sort options").click();
+    await expect(sorts).toBeHidden();
   });
 });
 
@@ -233,7 +241,7 @@ test.describe("compare", () => {
 test.describe("booking", () => {
   test("TC-PR01 / TC-PR03 / TC-CK01 / TC-B01 / TC-B02 / TC-BC01-03: reserve CAR-001 for $240 end to end", async ({ page }) => {
     await page.goto(SEARCH);
-    await card(page, "CAR-001").getByRole("link", { name: /View deal/ }).click();
+    await card(page, "CAR-001").getByRole("link", { name: /View details/ }).click();
     await expect(page.getByTestId("price-total")).toHaveText("$240.00");
     await page.getByRole("button", { name: "Reserve this vehicle" }).click();
 

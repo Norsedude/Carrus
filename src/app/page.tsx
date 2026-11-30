@@ -63,12 +63,16 @@ export default async function HomePage() {
   ];
 
   return (
-    <main className="flex-1">
+    <main className="relative isolate flex-1">
+      {/* Soft glow behind the hero. A radial gradient that fades to the page color on
+          every side, spanning the full window width, so it has no visible edge at any
+          window size (the old blurred circle was clipped by its box into a hard line). */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[46rem] bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,var(--c-accent-soft)_0%,color-mix(in_srgb,var(--c-accent-soft)_45%,transparent)_45%,transparent_100%)]"
+      />
       {/* Hero: one headline, one sentence, one search. */}
       <section className="relative mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-80 overflow-hidden">
-          <div className="mx-auto h-full w-[min(36rem,90%)] rounded-full bg-accent-soft opacity-80 blur-3xl" />
-        </div>
         <h1 className="max-w-4xl text-[clamp(3rem,7.5vw,6rem)] leading-[0.98] tracking-[-0.035em]">Find your next drive.</h1>
         <p className="mt-5 max-w-md text-lg text-gray-600">Exact cars. <span className="text-accent">Real totals.</span> No surprises.</p>
 
