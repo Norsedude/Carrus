@@ -140,3 +140,25 @@ export async function deleteVehicleDocumentAction(form: FormData) {
   revalidatePath(`/partner/vehicles/${vehicleId}/edit`);
   redirect(`/partner/vehicles/${vehicleId}/edit#media`);
 }
+
+/** Moves a photo one place earlier or later in the gallery; the cover always stays first. */
+export async function movePhotoAction(form: FormData) {
+  const { db, vehicleId } = await ownedVehicle(text(form, "vehicleId"));
+  const photoId = text(form, "photoId");
+  const step = text(form, "direction") === "earlier" ? -1 : 1;
+  const { data } = await db.from("vehicle_photos").select("id, is_primary, position").eq("vehicle_id", vehicleId).order("position");
+  const rest = (data ?? []).filter((p) => !p.is_primary);
+  const i = rest.findIndex((p) => p.id === photoId);
+  const j = i + step;
+  if (i !== -1 && j >= 0 && j < rest.length) {
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+    const cover = (data ?? []).find((p) => p.is_primary);
+    const ordered = cover ? [cover, ...rest] : rest;
+    for (const [position, p] of ordered.entries()) {
+      if (p.position !== position) await db.from("vehicle_photos").update({ position }).eq("id", p.id).eq("vehicle_id", vehicleId);
+    }
+  }
+  revalidatePath(`/partner/vehicles/${vehicleId}/edit`);
+  revalidatePath(`/vehicles/${vehicleId}`);
+  redirect(`/partner/vehicles/${vehicleId}/edit#photos`);
+}

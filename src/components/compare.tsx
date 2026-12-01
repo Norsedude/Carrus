@@ -418,8 +418,10 @@ function CompareSheet({ state, onClose, onRemove }: { state: CompareState; onClo
                 {cols.map(({ id, item }) => (
                   <th key={id} scope="col" className="p-3 text-left align-top" data-testid="sheet-column">
                     {item?.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.photoUrl} alt="" className="mb-3 aspect-[3/2] w-full rounded-xl object-cover" />
+                      <a href={item.href} tabIndex={-1} aria-hidden target={item.external ? "_blank" : undefined} rel={item.external ? "noopener noreferrer" : undefined} className="block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.photoUrl} alt="" className="mb-3 aspect-[3/2] w-full rounded-xl object-cover" />
+                      </a>
                     ) : (
                       <div className="mb-3 aspect-[3/2] w-full rounded-xl bg-accent-soft" />
                     )}

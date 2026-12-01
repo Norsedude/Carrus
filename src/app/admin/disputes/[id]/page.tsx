@@ -100,7 +100,7 @@ export default async function DisputeReviewPage({ params, searchParams }: { para
           </div>
         </div>
         <aside className={`${cardCls} h-fit min-w-0 p-5 lg:sticky lg:top-28`}>
-          <TripSummary compact vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
+          <TripSummary compact noIllustration vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
           <dl className="mt-5 space-y-1 border-t hairline pt-4 text-[0.95rem] text-gray-600">
             <div><dt className="inline text-gray-500">Customer: </dt><dd className="inline break-words text-gray-900">{b.contact_name || "Not given"}{customerEmail ? ` · ${customerEmail}` : ""}</dd></div>
             {b.contact_phone && <div><dt className="inline text-gray-500">Phone: </dt><dd className="inline text-gray-900">{b.contact_phone}</dd></div>}

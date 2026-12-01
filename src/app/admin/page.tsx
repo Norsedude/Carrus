@@ -128,6 +128,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   </form>
                 </div>
                 <p className="mt-3 text-xs text-gray-600">Removal deletes only these fictional people and anything booked on their listings.</p>
+                <p className="mt-2 text-xs text-gray-600">
+                  Photos: car photos from Carrus and Wikimedia Commons (credited in each listing). Inspection photos via Wikimedia Commons: fuel gauges by Tony Webster (CC BY 2.0) and Icomparioimages (CC BY-SA 4.0); seats by Yinan Chen (public domain).
+                </p>
               </>
             ) : (
               <Notice tone="info">Demo data is turned off on this site. Set DEMO_ACCOUNTS=true in the hosting settings to use it.</Notice>

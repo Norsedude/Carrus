@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { setListingStatusAction } from "@/app/actions/admin";
 import { ListingReviewCard, PENDING_LISTING_COLUMNS, type PendingListing } from "@/components/admin-review-cards";
-import { ActionForm, AdminResult, AdminTable, FilterChips, SearchBox, tdCls } from "@/components/admin-ui";
-import { VehicleImage } from "@/components/brand";
+import { ActionForm, AdminResult, AdminTable, FilterChips, ListingThumb, SearchBox, tdCls } from "@/components/admin-ui";
 import { PageShell, StateBadge, linkCls } from "@/components/ui";
 import { requireRole } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
@@ -108,7 +107,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
                   <tr key={v.id} data-testid="listing-row" data-code={v.public_code}>
                     <td className={tdCls}>
                       <div className="flex items-center gap-3">
-                        <VehicleImage photoUrl={photo} name={name} type={v.vehicle_type} color={v.color} className="aspect-[3/2] w-20 shrink-0 rounded-lg" sizes="5rem" />
+                        <ListingThumb photo={photo} name={name} type={v.vehicle_type} color={v.color} className="aspect-[3/2] w-20 shrink-0 rounded-lg" sizes="5rem" />
                         <div>
                           {v.lifecycle_status === "published" && v.partner?.verification_status === "verified" ? (
                             <Link href={`/vehicles/${v.id}`} className={linkCls}>{name}</Link>

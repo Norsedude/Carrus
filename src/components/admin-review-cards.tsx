@@ -1,6 +1,5 @@
 import { reviewListingAction, reviewPartnerAction } from "@/app/actions/partner";
-import { ReviewForm } from "@/components/admin-ui";
-import { VehicleImage } from "@/components/brand";
+import { ListingThumb, ReviewForm } from "@/components/admin-ui";
 import { Badge, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -65,7 +64,7 @@ export function ListingReviewCard({ v, back }: { v: PendingListing; back?: strin
   const name = `${v.year} ${v.make} ${v.model}`;
   return (
     <li className={`${cardCls} flex flex-col gap-4 p-4 text-sm text-gray-700 sm:flex-row`} data-testid="pending-listing" data-code={v.public_code}>
-      <VehicleImage photoUrl={photo} name={name} type={v.vehicle_type} color={v.color} className="aspect-[3/2] w-full shrink-0 rounded-xl sm:w-48" sizes="12rem" />
+      <ListingThumb photo={photo} name={name} type={v.vehicle_type} color={v.color} className="aspect-[3/2] w-full shrink-0 rounded-xl sm:w-48" sizes="12rem" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-base font-semibold text-gray-900">{name}</p>

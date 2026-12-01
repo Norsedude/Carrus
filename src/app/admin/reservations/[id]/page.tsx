@@ -120,7 +120,7 @@ export default async function AdminReservationPage({ params, searchParams }: { p
 
         <aside className="min-w-0 space-y-5 lg:sticky lg:top-28 lg:h-fit">
           <div className={`${cardCls} p-5`}>
-            <TripSummary compact vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
+            <TripSummary compact noIllustration vehicle={v} pickupAt={b.pickup_at} returnAt={b.return_at} />
           </div>
           <dl className={`${cardCls} space-y-1 p-5 text-[0.95rem] text-gray-600`}>
             <div><dt className="inline text-gray-500">Customer: </dt><dd className="inline break-words text-gray-900">{b.contact_name || "Not given"}</dd></div>

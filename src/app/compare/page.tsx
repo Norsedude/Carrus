@@ -142,8 +142,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 const href = c.native ? vehicleHref(c.id, trip) : (c.listing.sourceUrl ?? "#");
                 return (
                   <th key={c.id} scope="col" className="group border-l hairline bg-white p-4 text-left align-top" data-testid="compare-column" data-code={c.listing.publicCode}>
-                    <VehicleImage photoUrl={c.listing.photoUrl} name={name} type={c.listing.vehicleType} color={c.listing.color} className="photo-luxe mb-3 aspect-[3/2] w-full max-w-60 rounded-xl" sizes="15rem" />
-                    <Link href={href} className="inline-block py-1 text-lg font-semibold text-gray-900 underline-offset-4 hover:underline">
+                    {/* The photo repeats the name link, so keyboards and screen readers skip it. */}
+                    <a href={href} tabIndex={-1} aria-hidden target={c.native ? undefined : "_blank"} rel={c.native ? undefined : "noopener noreferrer"} className="block w-full max-w-60" data-testid="compare-photo-link">
+                      <VehicleImage photoUrl={c.listing.photoUrl} name={name} type={c.listing.vehicleType} color={c.listing.color} className="photo-luxe mb-3 aspect-[3/2] w-full rounded-xl" sizes="15rem" />
+                    </a>
+                    <Link href={href} target={c.native ? undefined : "_blank"} rel={c.native ? undefined : "noopener noreferrer"} className="inline-block py-1 text-lg font-semibold text-gray-900 underline-offset-4 hover:underline">
                       {name}
                     </Link>
                     <p className="mt-2 flex flex-wrap gap-1.5">

@@ -64,6 +64,8 @@ export async function applyToFleetAction(_prev: FormState, form: FormData): Prom
 
 const INTENTS = ["draft", "submit", "save", "pause", "resume", "archive"] as const;
 const MAX_WINDOWS = 12;
+/** The database stores daily rates as 32-bit cents; this keeps well inside that. */
+const MAX_DAILY_RATE_CENTS = 1_000_000_000;
 type Intent = (typeof INTENTS)[number];
 
 /** Create or edit a listing as its owner. RLS and the listing trigger enforce ownership and review rules. */
@@ -104,6 +106,7 @@ export async function saveVehicleAction(_prev: VehicleFormState, form: FormData)
   const rateCents = parseDollarsToCents(values.dailyRate);
   if (!values.dailyRate) fieldErrors.dailyRate = "Enter a daily rate";
   else if (rateCents === null || rateCents <= 0) fieldErrors.dailyRate = "Daily rate must be a positive dollar amount";
+  else if (rateCents > MAX_DAILY_RATE_CENTS) fieldErrors.dailyRate = "Daily rate must be $10,000,000.00 or less";
   const tz = location?.timeZone ?? "America/Los_Angeles";
   const windows: { start: Date; end: Date }[] = [];
   if (pairs.length > MAX_WINDOWS) fieldErrors.windows = `Add at most ${MAX_WINDOWS} availability windows`;

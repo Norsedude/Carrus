@@ -105,6 +105,13 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         <span>Listing {row.public_code}</span>
       </p>
 
+      {one(raw.problem) === "error" && (
+        <div className="mt-5">
+          <Notice tone="error" title="We could not start this booking">
+            Nothing was booked or charged. Try again in a moment; if it keeps happening, contact Carrus support.
+          </Notice>
+        </div>
+      )}
       {one(raw.problem) === "unavailable" && (
         <div className="mt-5">
           <Notice tone="error" title="No longer available for these dates">

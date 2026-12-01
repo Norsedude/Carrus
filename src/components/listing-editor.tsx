@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Building2, Camera, Cog, FileText, ImagePlus, MapPin, Palette, Plus, ShieldCheck, Star, Tag, Trash2, UserRound, Users } from "lucide-react";
+import { Building2, Camera, ChevronLeft, ChevronRight, Cog, FileText, ImagePlus, MapPin, Palette, Plus, ShieldCheck, Star, Tag, Trash2, UserRound, Users } from "lucide-react";
 import { uploadPhotosAction, uploadVehicleDocumentAction } from "@/app/actions/listing";
 import { saveVehicleAction, type VehicleFormState } from "@/app/actions/partner";
 import { VehicleImage } from "@/components/brand";
@@ -90,7 +90,8 @@ export function VehicleForm({
 
   function addPhotos(files: FileList | null) {
     setMediaError("");
-    const list = [...(files ?? [])];
+    // Some file pickers hand back a multi-selection in reverse order: use file-name order.
+    const list = [...(files ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const room = MAX_PHOTOS - queued.length;
     const bad = list.find((f) => !/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 10_000_000);
     if (bad) return setMediaError(`${bad.name} is not a JPG, PNG or WebP image under 10 MB.`);
@@ -187,6 +188,11 @@ export function VehicleForm({
                   <li key={p.key} className="overflow-hidden rounded-xl border hairline bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.url} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                    <div className="flex items-center justify-between gap-1 border-b hairline px-2 py-1 text-xs">
+                      <button type="button" disabled={i === 0} onClick={() => setQueued((q) => { const n = [...q]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })} className="inline-flex items-center font-medium text-gray-700 hover:text-gray-900 disabled:opacity-30" aria-label={`Move photo ${i + 1} earlier`}><ChevronLeft className="size-3.5" aria-hidden /> Earlier</button>
+                      <span className="text-gray-500">{i + 1}</span>
+                      <button type="button" disabled={i === queued.length - 1} onClick={() => setQueued((q) => { const n = [...q]; [n[i], n[i + 1]] = [n[i + 1], n[i]]; return n; })} className="inline-flex items-center font-medium text-gray-700 hover:text-gray-900 disabled:opacity-30" aria-label={`Move photo ${i + 1} later`}>Later <ChevronRight className="size-3.5" aria-hidden /></button>
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-1 p-2 text-xs">
                       {i === 0 ? (
                         <Badge tone="green">Cover</Badge>

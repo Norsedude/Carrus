@@ -38,12 +38,19 @@ export async function startBookingAction(form: FormData) {
   if (!dates.ok) redirect(withFlag("problem=dates"));
 
   const user = await getSessionUser();
-  const quote = await createQuote(admin, {
-    vehicleId,
-    pickupAt: dates.pickupAt,
-    returnAt: dates.returnAt,
-    userId: user?.id ?? null,
-  });
+  let quote: Awaited<ReturnType<typeof createQuote>>;
+  try {
+    quote = await createQuote(admin, {
+      vehicleId,
+      pickupAt: dates.pickupAt,
+      returnAt: dates.returnAt,
+      userId: user?.id ?? null,
+    });
+  } catch (error) {
+    // Show the renter a message on the listing instead of an error page.
+    console.error("[booking] quote failed", error);
+    redirect(withFlag("problem=error"));
+  }
   if (!quote.ok) redirect(withFlag(`problem=unavailable&vehicle=${vehicleId}`));
   void location;
   redirect(`/booking/${quote.quoteId}`);

@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
     proxyClientMaxBodySize: "4mb",
   },
+  // The admin's "Generate demo data" action reads these car photos from disk to
+  // build realistic inspection records; make sure they ship with that route.
+  outputFileTracingIncludes: {
+    "/admin": ["./public/vehicles/*.jpg"],
+  },
   // AVIF first (smaller), WebP fallback, for optimized local images.
   // Partner photos in the hosted Supabase bucket are resized per device.
   images: {

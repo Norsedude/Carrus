@@ -38,6 +38,10 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
+    // Suspended by an administrator (Supabase reports a ban only after the password matches).
+    if (error.code === "user_banned") {
+      return { tone: "error", message: "This account is suspended. Contact Carrus support if you think this is a mistake.", fieldErrors: {}, values };
+    }
     return { tone: "error", message: "That email and password do not match an account.", fieldErrors: {}, values };
   }
   // "Remember me": keep the email (never the password) on this device to prefill sign-in.

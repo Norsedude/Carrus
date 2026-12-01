@@ -1,5 +1,9 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { PUBLIC_DEMO_CATALOG, commonsCredit, commonsPhotos } from "@/server/search/providers/public-demo";
+import type { PhotoCredit } from "@/server/search/types";
 import type { PolicyFormula } from "@/server/pricing/pricing";
 import { calculatePrice } from "@/server/pricing/pricing";
 import type { VehicleSnapshot } from "@/server/booking/service";
@@ -134,11 +138,69 @@ const TRIPS: {
   },
 ];
 
-/** An 8×6 gray JPEG standing in for inspection photos, like the test fixtures. */
-const PLACEHOLDER_JPEG = Buffer.from(
-  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwC9RRRQB//Z",
-  "base64",
-);
+/**
+ * Real, freely licensed photos for the inspection records (credited on the
+ * admin overview): a full and a low fuel gauge, and front and back seats.
+ */
+export const INSPECTION_PHOTOS = {
+  fuelFull: "File:Car Fuel Gauge - Full Gas Tank (52958977635).jpg",
+  fuelLow: "File:Fuel Gauge running on empty.jpg",
+  frontSeats: "File:Gfp-kia-optima-front-seats.jpg",
+  backSeats: "File:Gfp-back-seats-kia-optima.jpg",
+} as const;
+const USER_AGENT = "CarrusDemo/0.1 (non-commercial student class project)";
+
+type Media = { inspection: Map<string, PhotoCredit>; catalog: Map<string, PhotoCredit> };
+
+/** Looks up the inspection photos and catalog car photos on Wikimedia Commons (license-checked). */
+async function loadMedia(): Promise<Media> {
+  const params = new URLSearchParams({
+    action: "query", format: "json", formatversion: "2", titles: Object.values(INSPECTION_PHOTOS).join("|"),
+    prop: "imageinfo", iiprop: "url|extmetadata|mime", iiurlwidth: "960", iiextmetadatafilter: "LicenseShortName|Artist|LicenseUrl",
+  });
+  const [res, catalog] = await Promise.all([
+    fetch(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(10_000) }),
+    commonsPhotos(),
+  ]);
+  if (!res.ok) throw new Error(`Wikimedia Commons returned ${res.status}`);
+  const data = (await res.json()) as { query?: { pages?: Parameters<typeof commonsCredit>[0][]; normalized?: { from: string; to: string }[] } };
+  const byTitle = new Map<string, PhotoCredit>();
+  for (const page of data.query?.pages ?? []) {
+    const credit = commonsCredit(page);
+    if (credit) byTitle.set(page.title, credit);
+  }
+  for (const { from, to } of data.query?.normalized ?? []) if (byTitle.has(to)) byTitle.set(from, byTitle.get(to)!);
+  for (const title of Object.values(INSPECTION_PHOTOS)) if (!byTitle.has(title)) throw new Error(`Demo photo ${title} is not available on Wikimedia Commons`);
+  return { inspection: byTitle, catalog };
+}
+
+/** A car's listing photo: our own picture when we have one, else its Wikimedia Commons photo. */
+function carPhoto(car: Car, media: Media): { url: string; credit?: PhotoCredit } {
+  if (car.photo) return { url: car.photo };
+  const entry = PUBLIC_DEMO_CATALOG.find((c) => c.make === car.make && c.model === car.model);
+  const credit = entry ? media.catalog.get(entry.photo) : undefined;
+  if (!credit) throw new Error(`No photo is available for the demo ${car.make} ${car.model}`);
+  return { url: credit.url, credit };
+}
+
+const creditLine = (c: PhotoCredit) => `Photo: ${c.author}, ${c.license}, via Wikimedia Commons.`;
+
+const bytesCache = new Map<string, Promise<Uint8Array>>();
+/** Image bytes from public/ (our own car photos) or from Wikimedia. */
+function imageBytes(url: string): Promise<Uint8Array> {
+  let p = bytesCache.get(url);
+  if (!p) {
+    p = url.startsWith("/")
+      ? readFile(join(process.cwd(), "public", url.replace(/^\/+/, ""))).then((b) => new Uint8Array(b))
+      : fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(15_000) }).then(async (r) => {
+          if (!r.ok) throw new Error(`photo download failed (${r.status})`);
+          return new Uint8Array(await r.arrayBuffer());
+        });
+    p.catch(() => bytesCache.delete(url));
+    bytesCache.set(url, p);
+  }
+  return p;
+}
 
 const email = (slug: string) => `${EMAIL_PREFIX}${slug}${EMAIL_DOMAIN}`;
 const isDemoEmail = (e?: string) => !!e && e.startsWith(EMAIL_PREFIX) && e.endsWith(EMAIL_DOMAIN);
@@ -180,25 +242,33 @@ async function ensureUser(db: Db, users: Map<string, string>, slug: string, name
 }
 
 async function insertVehicle(
-  db: Db, partnerId: string, providerId: string, policyId: string, car: Car,
+  db: Db, media: Media, partnerId: string, providerId: string, policyId: string, car: Car,
   status: "pending_review" | "archived", place: typeof SJC, offset: number, createdAt: Date,
 ) {
+  const photo = carPhoto(car, media);
+  const base = car.description || `${car.year} ${car.make} ${car.model}. Demo record for reviewing disputes; not listed in search.`;
   const v = await must(db.from("vehicles").insert({
     public_code: code(), partner_id: partnerId, provider_id: providerId, pricing_policy_id: policyId,
     make: car.make, model: car.model, year: car.year, color: car.color, vehicle_type: car.type, seats: car.seats,
     transmission: "Automatic", time_zone: TZ, daily_rate_cents: car.daily * 100, booking_mode: "instant",
-    description: car.description || `${car.year} ${car.make} ${car.model}. Demo record for reviewing disputes; not listed in search.`,
+    description: photo.credit ? `${base} ${creditLine(photo.credit)}` : base,
     location_label: place.label, latitude: place.lat + offset * 0.003, longitude: place.lng + offset * 0.004,
     lifecycle_status: status, approved_at: status === "archived" ? createdAt.toISOString() : null, created_at: createdAt.toISOString(),
   }).select("id, public_code").single(), `vehicle ${car.make} ${car.model}`);
-  if (car.photo) await must(db.from("vehicle_photos").insert({ vehicle_id: v!.id, storage_path: car.photo, position: 0, is_primary: true }), "vehicle photo");
+  await must(db.from("vehicle_photos").insert({ vehicle_id: v!.id, storage_path: photo.url, position: 0, is_primary: true }), "vehicle photo");
   if (status === "pending_review") {
     await must(db.from("availability_windows").insert({ vehicle_id: v!.id, start_at: new Date().toISOString(), end_at: new Date(Date.now() + 180 * DAY).toISOString() }), "availability");
   }
-  return v!;
+  return { ...v!, photoUrl: photo.url };
 }
 
-async function inspect(db: Db, bookingId: string, stage: "pickup" | "return", by: string, role: "customer" | "partner", at: Date, s: { fuel: Fuel; clean: Clean; damage?: "None" | "Minor" }) {
+/** One inspection with three real photos: the car itself, its fuel gauge and its interior. */
+async function inspect(db: Db, media: Media, carPhotoUrl: string, bookingId: string, stage: "pickup" | "return", by: string, role: "customer" | "partner", at: Date, s: { fuel: Fuel; clean: Clean; damage?: "None" | "Minor" }) {
+  const urls = {
+    exterior: carPhotoUrl,
+    fuel_gauge: media.inspection.get(s.fuel === "Full" ? INSPECTION_PHOTOS.fuelFull : INSPECTION_PHOTOS.fuelLow)!.url,
+    interior: media.inspection.get(stage === "pickup" ? INSPECTION_PHOTOS.frontSeats : INSPECTION_PHOTOS.backSeats)!.url,
+  };
   const inspection = await must(db.from("inspections").insert({
     booking_id: bookingId, stage, performed_by: by, performed_role: role,
     exterior_damage: s.damage ?? "None", fuel_level: s.fuel, cleanliness: s.clean,
@@ -206,14 +276,19 @@ async function inspect(db: Db, bookingId: string, stage: "pickup" | "return", by
   }).select("id").single(), `${stage} inspection`);
   for (const category of ["exterior", "fuel_gauge", "interior"] as const) {
     const path = `${bookingId}/${stage}/demo-${category}.jpg`;
-    const up = await db.storage.from("inspection-photos").upload(path, PLACEHOLDER_JPEG, { contentType: "image/jpeg", upsert: true });
+    const bytes = await imageBytes(urls[category]);
+    const up = await db.storage.from("inspection-photos").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
     if (up.error) throw new Error(`${stage} photo: ${up.error.message}`);
-    await must(db.from("inspection_photos").insert({ inspection_id: inspection!.id, category, storage_path: path, content_type: "image/jpeg", size_bytes: PLACEHOLDER_JPEG.length, uploaded_at: at.toISOString() }), `${stage} photo row`);
+    await must(db.from("inspection_photos").insert({ inspection_id: inspection!.id, category, storage_path: path, content_type: "image/jpeg", size_bytes: bytes.length, uploaded_at: at.toISOString() }), `${stage} photo row`);
   }
 }
 
 /** Adds whatever is missing and returns a one-line summary. Safe to run again. */
 export async function generateDemoReviewData(db: Db): Promise<string> {
+  // Real photos only: if Wikimedia Commons cannot be reached, stop before writing anything.
+  const media = await loadMedia().catch((error: unknown) => {
+    throw new Error(`Demo photos could not be loaded (${error instanceof Error ? error.message : "network error"}). Nothing was added; try again.`);
+  });
   const users = await demoUsers(db);
   const [provider, policy] = await Promise.all([
     must(db.from("providers").select("id").eq("adapter_key", "carrus").single(), "provider"),
@@ -245,7 +320,7 @@ export async function generateDemoReviewData(db: Db): Promise<string> {
     hostIds[h.slug] = { partnerId: partner!.id, ownerId: owner, name: h.name };
     if (!fresh) continue;
     for (const [j, car] of h.pending.entries()) {
-      await insertVehicle(db, partner!.id, provider!.id, pricing.id, car, "pending_review", j % 2 ? SAN_JOSE : SJC, i * 3 + j - 4, ago(2 - j * 0.5, i));
+      await insertVehicle(db, media, partner!.id, provider!.id, pricing.id, car, "pending_review", j % 2 ? SAN_JOSE : SJC, i * 3 + j - 4, ago(2 - j * 0.5, i));
       listings++;
     }
   }
@@ -257,14 +332,14 @@ export async function generateDemoReviewData(db: Db): Promise<string> {
     const customerId = await ensureUser(db, users, t.customer, CUSTOMERS[t.customer]);
     const returnedAt = ago(t.returnedDaysAgo, 2 + i);
     const pickupAt = new Date(returnedAt.getTime() - t.days * DAY);
-    const vehicle = await insertVehicle(db, host.partnerId, provider!.id, pricing.id, t.car, "archived", SJC, i - 3, ago(90));
+    const vehicle = await insertVehicle(db, media, host.partnerId, provider!.id, pricing.id, t.car, "archived", SJC, i - 3, ago(90));
     const price = calculatePrice({ dailyRateCents: t.car.daily * 100, pickupAt, returnAt: returnedAt, policy: pricing });
     const snapshot: VehicleSnapshot = {
       vehicleId: vehicle.id, publicCode: vehicle.public_code, make: t.car.make, model: t.car.model, year: t.car.year,
       color: t.car.color, vehicleType: t.car.type, seats: t.car.seats, transmission: "Automatic",
       locationLabel: SJC.label, timeZone: TZ, dailyRateCents: t.car.daily * 100, pricingPolicyId: pricing.id,
       partnerId: host.partnerId, partnerName: host.name, bookingMode: "instant", cancellationPolicy: "free_24h",
-      photoUrl: t.car.photo ?? null,
+      photoUrl: vehicle.photoUrl,
     };
     const booking = await must(db.from("bookings").insert({
       reference: t.reference, customer_id: customerId, partner_id: host.partnerId, vehicle_id: vehicle.id,
@@ -274,8 +349,8 @@ export async function generateDemoReviewData(db: Db): Promise<string> {
       created_at: ago(t.returnedDaysAgo + t.days + 6).toISOString(), ready_at: pickupAt.toISOString(), returned_at: returnedAt.toISOString(),
     }).select("id").single(), `trip ${t.reference}`);
     await must(db.from("occupancy").insert({ vehicle_id: vehicle.id, kind: "booking", booking_id: booking!.id, period: `[${pickupAt.toISOString()},${returnedAt.toISOString()})`, active: false }), "occupancy");
-    await inspect(db, booking!.id, "pickup", customerId, "customer", pickupAt, t.pickup);
-    await inspect(db, booking!.id, "return", host.ownerId, "partner", returnedAt, t.returned);
+    await inspect(db, media, vehicle.photoUrl, booking!.id, "pickup", customerId, "customer", pickupAt, t.pickup);
+    await inspect(db, media, vehicle.photoUrl, booking!.id, "return", host.ownerId, "partner", returnedAt, t.returned);
 
     const quarters = QUARTERS[t.pickup.fuel] - QUARTERS[t.returned.fuel];
     const fees = [

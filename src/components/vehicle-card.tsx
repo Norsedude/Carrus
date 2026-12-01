@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { startExternalDemoAction } from "@/app/actions/external-demo";
 import { ArrowUpRight, BadgeCheck, Building2, MapPin } from "lucide-react";
@@ -30,6 +31,18 @@ export function listedBy(l: Pick<VehicleListing, "partner" | "providerKey" | "pr
   return { name: l.providerName, kind: "Rental company", verified: false };
 }
 
+/** A link to a result's details, or plain content when there is nowhere to go. */
+function CardLink({ href, external, hidden, className, children }: { href: string | null | undefined; external?: boolean; hidden?: boolean; className?: string; children: ReactNode }) {
+  if (!href) return <>{children}</>;
+  // The photo repeats the name link, so it is skipped by keyboard and screen readers.
+  const a11y = hidden ? { tabIndex: -1, "aria-hidden": true } : {};
+  return external ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...a11y}>{children}</a>
+  ) : (
+    <Link href={href} className={className} {...a11y}>{children}</Link>
+  );
+}
+
 /** Search result row: photo, the exact vehicle, who offers it, and the all-in total. */
 export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: { pickup: string; ret: string; location: string; radius?: number } }) {
   const name = vehicleName(listing);
@@ -38,18 +51,22 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
   const specs = [listing.year, `${listing.seats} seats`, listing.transmission, listing.vehicleType].join(" · ");
   const owner = listedBy(listing);
   const ownFleet = OWN_FLEET.includes(listing.providerKey);
+  // Photo and name open the listing: ours on Carrus, others on their own page.
+  const detailHref = native ? vehicleHref(listing.id, trip) : listing.sourceUrl;
   return (
     <li className="@container" data-testid="vehicle-card" data-code={listing.publicCode}>
       <div className={`${cardCls} lift group grid h-full grid-cols-1 gap-5 p-4 @xl:grid-cols-[13rem_minmax(0,1fr)] @xl:p-5 @4xl:grid-cols-[15rem_minmax(0,1fr)_12rem]`}>
       <div className="relative w-full @xl:row-span-2 @4xl:row-span-1">
-        <VehicleImage
-          photoUrl={listing.photoUrl}
-          name={name}
-          type={listing.vehicleType}
-          color={listing.color}
-          className="photo-luxe aspect-[3/2] w-full rounded-xl"
-          sizes="(min-width: 768px) 16rem, 100vw"
-        />
+        <CardLink href={detailHref} external={!native} hidden className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <VehicleImage
+            photoUrl={listing.photoUrl}
+            name={name}
+            type={listing.vehicleType}
+            color={listing.color}
+            className="photo-luxe aspect-[3/2] w-full rounded-xl"
+            sizes="(min-width: 768px) 16rem, 100vw"
+          />
+        </CardLink>
         {/* Every result can be compared: Carrus cars, demo listings and partner offers. */}
         <div className="absolute left-2.5 top-2.5">
           <CompareToggle
@@ -84,7 +101,9 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
 
       <div className="min-w-0 flex-1 space-y-2">
         <h3 className="text-[1.6rem] text-gray-900">
-          {listing.make} {listing.model}
+          <CardLink href={detailHref} external={!native} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            {listing.make} {listing.model}
+          </CardLink>
         </h3>
         <p className="text-[0.95rem] text-gray-600">{specs}</p>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9rem] text-gray-500">

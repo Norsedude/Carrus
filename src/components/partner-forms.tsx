@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { downscaleImage } from "@/lib/client-image";
-import { FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/actions/auth";
-import { deletePhotoAction, deleteVehicleDocumentAction, makePrimaryPhotoAction, uploadPhotosAction, uploadVehicleDocumentAction, type PhotoState } from "@/app/actions/listing";
+import { deletePhotoAction, deleteVehicleDocumentAction, makePrimaryPhotoAction, movePhotoAction, uploadPhotosAction, uploadVehicleDocumentAction, type PhotoState } from "@/app/actions/listing";
 import { applyToFleetAction } from "@/app/actions/partner";
 import { Field, Notice, btnPrimary, inputCls } from "@/components/ui";
 
@@ -59,7 +59,8 @@ export function PhotoManager({ vehicleId, photos, max }: { vehicleId: string; ph
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = event.currentTarget.elements.namedItem("photos") as HTMLInputElement;
-    const files = [...(input.files ?? [])];
+    // Some file pickers hand back a multi-selection in reverse order: use file-name order.
+    const files = [...(input.files ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (files.length === 0) return setState({ tone: "error", message: "Choose at least one photo." });
     if (photos.length + files.length > max) return setState({ tone: "error", message: `A listing can have up to ${max} photos. Remove some first.` });
     const tooBig = files.find((f) => f.size > 10_000_000);
@@ -93,8 +94,9 @@ export function PhotoManager({ vehicleId, photos, max }: { vehicleId: string; ph
         <p className="text-sm text-gray-600">No photos yet. Listings with photos get more bookings.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="photo-list">
-          {photos.map((p) => (
-            <li key={p.id} className="overflow-hidden rounded-xl border hairline bg-white">
+          {photos.map((p, i) => (
+            <li key={p.id} className="relative overflow-hidden rounded-xl border hairline bg-white">
+              <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-snow">{i + 1}</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt="" className="aspect-[4/3] w-full object-cover" />
               <div className="flex flex-wrap items-center justify-between gap-1 p-2 text-xs">
@@ -113,6 +115,23 @@ export function PhotoManager({ vehicleId, photos, max }: { vehicleId: string; ph
                   <button type="submit" className="font-medium text-red-700 underline underline-offset-2">Remove</button>
                 </form>
               </div>
+              {!p.isPrimary && (
+                <div className="flex justify-between border-t hairline px-2 py-1 text-xs">
+                  {(["earlier", "later"] as const).map((direction) => {
+                    const disabled = direction === "earlier" ? i <= 1 : i === photos.length - 1;
+                    return (
+                      <form key={direction} action={movePhotoAction}>
+                        <input type="hidden" name="vehicleId" value={vehicleId} />
+                        <input type="hidden" name="photoId" value={p.id} />
+                        <input type="hidden" name="direction" value={direction} />
+                        <button type="submit" disabled={disabled} className="inline-flex items-center gap-0.5 font-medium text-gray-700 hover:text-gray-900 disabled:opacity-30" aria-label={`Move photo ${i + 1} ${direction}`}>
+                          {direction === "earlier" ? <><ChevronLeft className="size-3.5" aria-hidden /> Earlier</> : <>Later <ChevronRight className="size-3.5" aria-hidden /></>}
+                        </button>
+                      </form>
+                    );
+                  })}
+                </div>
+              )}
             </li>
           ))}
         </ul>

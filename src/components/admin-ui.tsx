@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CameraOff } from "lucide-react";
+import { VehicleImage } from "@/components/brand";
 import type { ReactNode } from "react";
 import { Notice, btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "@/components/ui";
 
@@ -153,5 +155,16 @@ export function ReviewForm({ idName, id, action, label, back = "/admin" }: { idN
         Reject<span className="sr-only"> {label}</span>
       </button>
     </form>
+  );
+}
+
+/** A listing's cover photo for reviewers; never an illustration, so a missing photo is obvious. */
+export function ListingThumb({ photo, name, type, color, className, sizes }: { photo: string | null; name: string; type: string; color: string; className: string; sizes: string }) {
+  if (photo) return <VehicleImage photoUrl={photo} name={name} type={type} color={color} className={className} sizes={sizes} />;
+  return (
+    <div className={`${className} flex flex-col items-center justify-center gap-1 border border-dashed border-gray-300 bg-gray-50 text-center text-xs text-gray-600`} data-testid="no-photo">
+      <CameraOff className="size-5" aria-hidden />
+      No photos uploaded
+    </div>
   );
 }
