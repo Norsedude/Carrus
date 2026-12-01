@@ -2,12 +2,14 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PUBLIC_DEMO_CATALOG, commonsCredit, commonsPhotos } from "@/server/search/providers/public-demo";
+import { commonsCredit } from "@/server/search/providers/public-demo";
 import type { PhotoCredit } from "@/server/search/types";
 import type { PolicyFormula } from "@/server/pricing/pricing";
 import { calculatePrice } from "@/server/pricing/pricing";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import type { Db } from "@/server/vehicles/repository";
+import { findVehiclePhoto } from "@/server/vehicles/stock-photo";
+import { wikimediaJson, wikimediaUserAgent } from "@/server/wikimedia";
 
 /**
  * Fake records that fill the administrator's review queues for demos:
@@ -29,6 +31,11 @@ const SAN_JOSE = { label: "San Jose, CA", lat: 37.3382, lng: -121.8863 };
 
 type Kind = "individual" | "company";
 type VehicleType = "Sedan" | "SUV" | "Sports" | "Luxury" | "Minivan" | "Van" | "Truck";
+/**
+ * photo: our own picture under public/ ("/vehicles/...") or a Wikimedia
+ * Commons file ("File:...") picked to match the car's model, year and color.
+ * A car with neither gets one from findVehiclePhoto.
+ */
 type Car = { make: string; model: string; year: number; color: string; type: VehicleType; seats: number; daily: number; photo?: string; description: string };
 
 /** Applicants still waiting for verification (HLR-A-01). */
@@ -46,16 +53,16 @@ const HOSTS: { slug: string; name: string; kind: Kind; fleet: number; phone: str
   {
     slug: "coastline-fleet", name: "Coastline Fleet Co.", kind: "company", fleet: 25, phone: "831-555-0110",
     pending: [
-      { make: "Chevrolet", model: "Tahoe", year: 2024, color: "Black", type: "SUV", seats: 7, daily: 135, description: "Full-size three-row SUV with captain's chairs. Roof rails and a hitch for bike racks." },
-      { make: "Toyota", model: "Camry", year: 2025, color: "Silver", type: "Sedan", seats: 5, daily: 58, description: "Hybrid sedan, about 50 mpg. Apple CarPlay and Android Auto." },
-      { make: "Chrysler", model: "Pacifica", year: 2024, color: "White", type: "Minivan", seats: 7, daily: 92, description: "Minivan with Stow 'n Go seating. Two child seats available at pickup." },
+      { make: "Chevrolet", model: "Tahoe", year: 2024, color: "Black", type: "SUV", seats: 7, daily: 135, photo: "File:2024 Chevrolet Tahoe 5.3 Z71 V8, front right, 06-16-2024.jpg", description: "Full-size three-row SUV with captain's chairs. Roof rails and a hitch for bike racks." },
+      { make: "Toyota", model: "Camry", year: 2025, color: "Silver", type: "Sedan", seats: 5, daily: 58, photo: "File:2025 Toyota Camry Hybrid LE in Celestial Silver Metallic, front left.jpg", description: "Hybrid sedan, about 50 mpg. Apple CarPlay and Android Auto." },
+      { make: "Chrysler", model: "Pacifica", year: 2024, color: "White", type: "Minivan", seats: 7, daily: 92, photo: "File:2024 Chrysler Pacifica Touring L RoadTripper in Bright White, front left.jpg", description: "Minivan with Stow 'n Go seating. Two child seats available at pickup." },
     ],
   },
   {
     slug: "silicon-valley-motors", name: "Silicon Valley Motors", kind: "company", fleet: 30, phone: "408-555-0166",
     pending: [
-      { make: "Ford", model: "F-150", year: 2023, color: "Blue", type: "Truck", seats: 5, daily: 110, description: "Crew cab pickup with a bed liner and tie-downs. Good for moving day." },
-      { make: "Ford", model: "Transit", year: 2024, color: "White", type: "Van", seats: 12, daily: 145, description: "Twelve-passenger van with rear air conditioning. Requires drivers 25 and older." },
+      { make: "Ford", model: "F-150", year: 2023, color: "Blue", type: "Truck", seats: 5, daily: 110, photo: "File:2023 Ford F-150 SuperCrew Pick-Up (52810350195).jpg", description: "Crew cab pickup with a bed liner and tie-downs. Good for moving day." },
+      { make: "Ford", model: "Transit", year: 2024, color: "White", type: "Van", seats: 12, daily: 145, photo: "File:2020 Ford Transit 350 XLT Passenger Van in Oxford White, Front Right, 05-21-2022.jpg", description: "Twelve-passenger van with rear air conditioning. Requires drivers 25 and older." },
     ],
   },
   {
@@ -69,7 +76,7 @@ const HOSTS: { slug: string; name: string; kind: Kind; fleet: number; phone: str
     pending: [
       { make: "Land Rover", model: "Defender", year: 2024, color: "Green", type: "SUV", seats: 5, daily: 175, photo: "/vehicles/land-rover-defender.jpg", description: "Defender 110 with all-terrain tires. Dogs welcome with a seat cover, which I provide." },
       { make: "Ford", model: "Mustang", year: 2023, color: "Gray", type: "Sports", seats: 4, daily: 79, photo: "/vehicles/ford-mustang.jpg", description: "Convertible EcoBoost. Top goes down in about ten seconds." },
-      { make: "Toyota", model: "Corolla", year: 2022, color: "Red", type: "Sedan", seats: 5, daily: 44, description: "Economical commuter car with adaptive cruise control." },
+      { make: "Toyota", model: "Corolla", year: 2022, color: "Red", type: "Sedan", seats: 5, daily: 44, photo: "File:2021 Toyota Corolla Altis 1.8 red front view in Brunei.jpg", description: "Economical commuter car with adaptive cruise control." },
     ],
   },
 ];
@@ -123,7 +130,7 @@ const TRIPS: {
   },
   {
     reference: "CR-900105", host: "coastline-fleet", customer: "aisha-okafor", days: 3, returnedDaysAgo: 5,
-    car: { make: "Toyota", model: "Camry", year: 2024, color: "Black", type: "Sedan", seats: 5, daily: 55, description: "" },
+    car: { make: "Toyota", model: "Camry", year: 2024, color: "Black", type: "Sedan", seats: 5, daily: 55, photo: "File:2022 Toyota Camry Hybrid XLE in Midnight Black Metallic, Front Right, 12-25-2021.jpg", description: "" },
     pickup: { fuel: "Full", clean: "Clean" }, returned: { fuel: "Empty", clean: "Dirty", damage: "Minor" },
     disputes: [{ kind: "fuel", reason: "The low-fuel light came on about 20 miles after pickup, so the tank cannot have been full. Please compare the pickup fuel gauge photo with the odometer." }],
   },
@@ -148,37 +155,45 @@ export const INSPECTION_PHOTOS = {
   frontSeats: "File:Gfp-kia-optima-front-seats.jpg",
   backSeats: "File:Gfp-back-seats-kia-optima.jpg",
 } as const;
-const USER_AGENT = "CarrusDemo/0.1 (non-commercial student class project)";
+type Media = { commons: Map<string, PhotoCredit>; found: Map<Car, PhotoCredit> };
 
-type Media = { inspection: Map<string, PhotoCredit>; catalog: Map<string, PhotoCredit> };
-
-/** Looks up the inspection photos and catalog car photos on Wikimedia Commons (license-checked). */
+/**
+ * Looks up every Commons photo the demo uses (inspection photos and car
+ * photos, license-checked) in one request, and finds a matching photo for
+ * any car that has none. Throws if any is missing, before anything is written.
+ */
 async function loadMedia(): Promise<Media> {
+  const cars = [...HOSTS.flatMap((h) => h.pending), ...TRIPS.map((t) => t.car)];
+  const titles = [...new Set([...Object.values(INSPECTION_PHOTOS), ...cars.flatMap((c) => (c.photo?.startsWith("File:") ? [c.photo] : []))])];
   const params = new URLSearchParams({
-    action: "query", format: "json", formatversion: "2", titles: Object.values(INSPECTION_PHOTOS).join("|"),
+    action: "query", format: "json", formatversion: "2", titles: titles.join("|"),
     prop: "imageinfo", iiprop: "url|extmetadata|mime", iiurlwidth: "960", iiextmetadatafilter: "LicenseShortName|Artist|LicenseUrl",
   });
-  const [res, catalog] = await Promise.all([
-    fetch(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(10_000) }),
-    commonsPhotos(),
-  ]);
-  if (!res.ok) throw new Error(`Wikimedia Commons returned ${res.status}`);
-  const data = (await res.json()) as { query?: { pages?: Parameters<typeof commonsCredit>[0][]; normalized?: { from: string; to: string }[] } };
-  const byTitle = new Map<string, PhotoCredit>();
+  const data = (await wikimediaJson(`https://commons.wikimedia.org/w/api.php?${params}`)) as {
+    query?: { pages?: Parameters<typeof commonsCredit>[0][]; normalized?: { from: string; to: string }[] };
+  };
+  const commons = new Map<string, PhotoCredit>();
   for (const page of data.query?.pages ?? []) {
     const credit = commonsCredit(page);
-    if (credit) byTitle.set(page.title, credit);
+    if (credit) commons.set(page.title, credit);
   }
-  for (const { from, to } of data.query?.normalized ?? []) if (byTitle.has(to)) byTitle.set(from, byTitle.get(to)!);
-  for (const title of Object.values(INSPECTION_PHOTOS)) if (!byTitle.has(title)) throw new Error(`Demo photo ${title} is not available on Wikimedia Commons`);
-  return { inspection: byTitle, catalog };
+  for (const { from, to } of data.query?.normalized ?? []) if (commons.has(to)) commons.set(from, commons.get(to)!);
+  for (const title of titles) if (!commons.has(title)) throw new Error(`Demo photo ${title} is not available on Wikimedia Commons`);
+
+  const found = new Map<Car, PhotoCredit>();
+  for (const car of cars) {
+    if (car.photo || found.has(car)) continue;
+    const photo = await findVehiclePhoto(car);
+    if (!photo) throw new Error(`No photo of a ${car.year} ${car.make} ${car.model} was found on Wikimedia Commons`);
+    found.set(car, photo);
+  }
+  return { commons, found };
 }
 
-/** A car's listing photo: our own picture when we have one, else its Wikimedia Commons photo. */
+/** A car's listing photo: our own picture, its chosen Commons photo, or the one findVehiclePhoto matched. */
 function carPhoto(car: Car, media: Media): { url: string; credit?: PhotoCredit } {
-  if (car.photo) return { url: car.photo };
-  const entry = PUBLIC_DEMO_CATALOG.find((c) => c.make === car.make && c.model === car.model);
-  const credit = entry ? media.catalog.get(entry.photo) : undefined;
+  if (car.photo?.startsWith("/")) return { url: car.photo };
+  const credit = car.photo ? media.commons.get(car.photo) : media.found.get(car);
   if (!credit) throw new Error(`No photo is available for the demo ${car.make} ${car.model}`);
   return { url: credit.url, credit };
 }
@@ -192,7 +207,7 @@ function imageBytes(url: string): Promise<Uint8Array> {
   if (!p) {
     p = url.startsWith("/")
       ? readFile(join(process.cwd(), "public", url.replace(/^\/+/, ""))).then((b) => new Uint8Array(b))
-      : fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(15_000) }).then(async (r) => {
+      : fetch(url, { headers: { "User-Agent": wikimediaUserAgent() }, signal: AbortSignal.timeout(15_000) }).then(async (r) => {
           if (!r.ok) throw new Error(`photo download failed (${r.status})`);
           return new Uint8Array(await r.arrayBuffer());
         });
@@ -266,8 +281,8 @@ async function insertVehicle(
 async function inspect(db: Db, media: Media, carPhotoUrl: string, bookingId: string, stage: "pickup" | "return", by: string, role: "customer" | "partner", at: Date, s: { fuel: Fuel; clean: Clean; damage?: "None" | "Minor" }) {
   const urls = {
     exterior: carPhotoUrl,
-    fuel_gauge: media.inspection.get(s.fuel === "Full" ? INSPECTION_PHOTOS.fuelFull : INSPECTION_PHOTOS.fuelLow)!.url,
-    interior: media.inspection.get(stage === "pickup" ? INSPECTION_PHOTOS.frontSeats : INSPECTION_PHOTOS.backSeats)!.url,
+    fuel_gauge: media.commons.get(s.fuel === "Full" ? INSPECTION_PHOTOS.fuelFull : INSPECTION_PHOTOS.fuelLow)!.url,
+    interior: media.commons.get(stage === "pickup" ? INSPECTION_PHOTOS.frontSeats : INSPECTION_PHOTOS.backSeats)!.url,
   };
   const inspection = await must(db.from("inspections").insert({
     booking_id: bookingId, stage, performed_by: by, performed_role: role,

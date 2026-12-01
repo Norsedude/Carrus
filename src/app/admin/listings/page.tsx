@@ -107,7 +107,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
                   <tr key={v.id} data-testid="listing-row" data-code={v.public_code}>
                     <td className={tdCls}>
                       <div className="flex items-center gap-3">
-                        <ListingThumb photo={photo} name={name} type={v.vehicle_type} color={v.color} className="aspect-[3/2] w-20 shrink-0 rounded-lg" sizes="5rem" />
+                        <ListingThumb photo={photo} vehicle={{ make: v.make, model: v.model, year: v.year, color: v.color, type: v.vehicle_type }} className="aspect-[3/2] w-20 shrink-0 rounded-lg" sizes="5rem" />
                         <div>
                           {v.lifecycle_status === "published" && v.partner?.verification_status === "verified" ? (
                             <Link href={`/vehicles/${v.id}`} className={linkCls}>{name}</Link>

@@ -1,19 +1,15 @@
-import { CameraOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { VehicleImage } from "@/components/brand";
 import { CANCELLATION_TEXT } from "@/components/price";
 import { formatDateTime } from "@/lib/time";
 import type { VehicleSnapshot } from "@/server/booking/service";
 
 /** The specific vehicle, dates and policy for a quote or booking (from its stored snapshot). */
-export function TripSummary({ vehicle, pickupAt, returnAt, compact, noIllustration }: { vehicle: VehicleSnapshot; pickupAt: string; returnAt: string; compact?: boolean; /** Admin views: show "No photo" rather than a drawn car. */ noIllustration?: boolean }) {
+export function TripSummary({ vehicle, pickupAt, returnAt, compact, photo }: { vehicle: VehicleSnapshot; pickupAt: string; returnAt: string; compact?: boolean; /** Shown instead of the vehicle photo or illustration (admin views use a stock photo, never a drawn car). */ photo?: ReactNode }) {
   const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   return (
     <section aria-label="Trip summary" className={`flex flex-col gap-5 ${compact ? "" : "sm:flex-row"}`}>
-      {noIllustration && !vehicle.photoUrl ? (
-        <div className={`flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 bg-gray-50 text-xs text-gray-600 ${compact ? "" : "sm:w-64"}`}>
-          <CameraOff className="size-5" aria-hidden /> No photo on this reservation
-        </div>
-      ) : (
+      {photo ?? (
       <VehicleImage
         photoUrl={vehicle.photoUrl}
         name={name}

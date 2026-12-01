@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { CameraOff } from "lucide-react";
 import { VehicleImage } from "@/components/brand";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { PhotoCredit } from "@/components/photo-credit";
 import { Notice, btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "@/components/ui";
+import { stockPhoto } from "@/server/vehicles/stock-photo";
 
 const RESULTS: Record<string, string> = {
   partner: "Partner application updated.",
@@ -158,13 +160,61 @@ export function ReviewForm({ idName, id, action, label, back = "/admin" }: { idN
   );
 }
 
-/** A listing's cover photo for reviewers; never an illustration, so a missing photo is obvious. */
-export function ListingThumb({ photo, name, type, color, className, sizes }: { photo: string | null; name: string; type: string; color: string; className: string; sizes: string }) {
-  if (photo) return <VehicleImage photoUrl={photo} name={name} type={type} color={color} className={className} sizes={sizes} />;
+type ThumbProps = {
+  photo: string | null;
+  vehicle: { make: string; model: string; year: number; color: string; type: string };
+  className: string;
+  sizes: string;
+  /** Room for a credit line under a stock photo (review cards); small thumbnails credit in the badge's tooltip and link. */
+  withCredit?: boolean;
+};
+
+/**
+ * A listing's cover photo for reviewers. When the partner has not uploaded
+ * any, a matching photo of the same model, year and color from Wikimedia
+ * Commons stands in, labeled "Stock photo" so it is never mistaken for the
+ * partner's own; only if none is found does the tile say so.
+ */
+export function ListingThumb({ photo, vehicle, className, sizes, withCredit }: ThumbProps) {
+  const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  if (photo) return <VehicleImage photoUrl={photo} name={name} type={vehicle.type} color={vehicle.color} className={className} sizes={sizes} />;
   return (
-    <div className={`${className} flex flex-col items-center justify-center gap-1 border border-dashed border-gray-300 bg-gray-50 text-center text-xs text-gray-600`} data-testid="no-photo">
-      <CameraOff className="size-5" aria-hidden />
-      No photos uploaded
+    <Suspense fallback={<div className={`${className} shrink-0 animate-pulse rounded-lg bg-gray-100`} aria-label="Looking up a stock photo" />}>
+      <StockThumb vehicle={vehicle} name={name} className={className} sizes={sizes} withCredit={withCredit} />
+    </Suspense>
+  );
+}
+
+async function StockThumb({ vehicle, name, className, sizes, withCredit }: Omit<ThumbProps, "photo"> & { name: string }) {
+  const stock = await stockPhoto(vehicle);
+  if (!stock) {
+    return (
+      <div className={`${className} flex flex-col items-center justify-center gap-1 border border-dashed border-gray-300 bg-gray-50 text-center text-xs text-gray-600`} data-testid="no-photo">
+        <CameraOff className="size-5" aria-hidden />
+        No photos uploaded
+      </div>
+    );
+  }
+  return (
+    <div className="shrink-0" data-testid="stock-photo">
+      <div className="relative">
+        <VehicleImage photoUrl={stock.url} name={name} type={vehicle.type} color={vehicle.color} className={className} sizes={sizes} />
+        <a
+          href={stock.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`No photos uploaded yet. Stock photo of the same model: ${stock.title} by ${stock.author}, ${stock.license}, via Wikimedia Commons.`}
+          className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-[0.65rem] font-semibold leading-tight text-white hover:bg-black"
+        >
+          Stock photo
+        </a>
+      </div>
+      {withCredit && (
+        <>
+          <p className="mt-1 text-[0.7rem] text-amber-700">No photos uploaded yet</p>
+          <PhotoCredit credit={stock} className="max-w-[12rem]" />
+        </>
+      )}
     </div>
   );
 }

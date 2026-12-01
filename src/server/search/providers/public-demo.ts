@@ -2,6 +2,7 @@ import type { ProviderAdapter, ProviderQuery } from "@/server/search/gateway";
 import { nearestMetro } from "@/lib/regional-rates";
 import { KNOWN_LOCATIONS, distanceMiles, offsetByMiles, type Coordinates } from "@/server/search/location";
 import type { PhotoCredit, VehicleListing } from "@/server/search/types";
+import { wikimediaUserAgent } from "@/server/wikimedia";
 
 // PUBLIC DEMO ADAPTER. Free, open data only. No rental company is scraped or
 // contacted:
@@ -16,7 +17,7 @@ import type { PhotoCredit, VehicleListing } from "@/server/search/types";
 export const PUBLIC_DEMO_KEY = "public-demo";
 export const PUBLIC_DEMO_NAME = "Carrus demo listings (open data)";
 const YEAR = 2024;
-const USER_AGENT = "CarrusDemo/0.1 (non-commercial student class project)";
+const USER_AGENT = wikimediaUserAgent();
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 2500;
 
