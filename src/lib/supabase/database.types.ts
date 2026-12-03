@@ -109,6 +109,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"booking_messages": {
+                  Row: {
+                    "body": string,"booking_id": string,"created_at": string,"id": string,"sender_id": string,"sender_role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"booking_id": string,"created_at"?: string,"id"?: string,"sender_id": string,"sender_role": string
+                  }
+                  Update: {
+                    "body"?: string,"booking_id"?: string,"created_at"?: string,"id"?: string,"sender_id"?: string,"sender_role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_messages_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bookings": {
                   Row: {
                     "cancellation_fee_cents": number | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"contact_name": string,"contact_phone": string,"created_at": string,"customer_id": string,"decline_reason": string | null,"id": string,"partner_approved_at": string | null,"partner_id": string,"pickup_at": string,"price_snapshot": NonNullable<Json>,"quote_id": string | null,"ready_at": string | null,"ready_by": string | null,"reference": string,"refund_cents": number | null,"respond_by": string | null,"return_at": string,"returned_at": string | null,"state": string,"total_cents": number,"updated_at": string,"vehicle_id": string,"vehicle_snapshot": NonNullable<Json>
@@ -625,6 +645,9 @@ isOneToOne: false
                            },
 "resolve_dispute":
 { Args: { "_decision": string,"_dispute": string,"_reason": string }; Returns: Json
+                           },
+"send_booking_message":
+{ Args: { "_actor": string,"_body": string,"_booking": string }; Returns: Json
                            },
 "respond_to_booking":
 { Args: { "_approve": boolean,"_booking": string,"_reason"?: string }; Returns: Json

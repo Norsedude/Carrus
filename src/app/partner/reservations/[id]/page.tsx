@@ -21,6 +21,8 @@ import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { loadPaperwork } from "@/server/booking/pickup-prep";
+import { BookingChat } from "@/components/booking-chat";
+import { chatOpen, getMessages } from "@/server/messages/service";
 import { DOCUMENT_KINDS, DOCUMENT_LABELS } from "@/lib/pickup-tasks";
 
 const RESULTS: Record<string, { tone: "success" | "warning" | "error"; text: string }> = {
@@ -42,7 +44,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
   if (!b) notFound();
   const vehicle = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const admin = createAdminClient();
-  const [inspections, paperwork, charges, disputes] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b), getCharges(db, b.id), getDisputes(db, b.id)]);
+  const [inspections, paperwork, charges, disputes, chat] = await Promise.all([getInspections(db, admin, b.id), loadPaperwork(admin, b), getCharges(db, b.id), getDisputes(db, b.id), getMessages(db, b.id)]);
   const pickupRecord = inspections.find((i) => i.stage === "pickup");
   const returnRecord = inspections.find((i) => i.stage === "return");
 
@@ -165,6 +167,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={vehicle.timeZone} />
           ))}
+          <BookingChat bookingId={b.id} viewer="partner" otherName={b.contact_name?.split(" ")[0] || "the renter"} messages={chat} open={chatOpen(b, new Date())} timeZone={vehicle.timeZone} />
           {b.state !== "pending_partner" && (
             <CancelReservation as="partner" bookingId={b.id} back={`/partner/reservations/${b.id}`} preview={previewCancellation(b, "partner", getNow())} timeZone={vehicle.timeZone} open={cancelPanelOpen(cancel)} />
           )}

@@ -7,6 +7,7 @@ import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } 
 import { PriceBreakdownView } from "@/components/price";
 import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { BookingChat } from "@/components/booking-chat";
 import { TripWeather } from "@/components/trip-weather";
 import { InspectionRecord } from "@/components/inspection-record";
 import { ReturnSummary } from "@/components/return-summary";
@@ -22,6 +23,7 @@ import { previewCancellation } from "@/server/booking/cancellation";
 import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { tripMessages } from "@/server/inbox";
+import { chatOpen, getMessages } from "@/server/messages/service";
 import { getCharges, getInspections } from "@/server/inspections/service";
 import { disputeDeadline, disputeWindowOpen } from "@/server/disputes/rules";
 import { getDisputes, hasOpenDispute } from "@/server/disputes/service";
@@ -51,13 +53,14 @@ export default async function ConfirmationPage({ params, searchParams }: { param
   const admin = createAdminClient();
   // Guests have no session, so the booking was already authorized above by
   // getCustomerAccess; the privileged client reads its records.
-  const [{ data: payments }, prep, messages, inspections, charges, disputes] = await Promise.all([
+  const [{ data: payments }, prep, messages, inspections, charges, disputes, chat] = await Promise.all([
     admin.from("payments").select("state, amount_cents, provider_ref").eq("booking_id", booking.id).order("created_at"),
     loadPickupPrep(admin, booking),
     tripMessages(admin, { bookingId: booking.id }, booking.customer_id),
     getInspections(admin, admin, booking.id),
     getCharges(admin, booking.id),
     getDisputes(admin, booking.id),
+    getMessages(admin, booking.id),
   ]);
   const returnRecord = inspections.find((i) => i.stage === "return");
   const paid = payments?.find((p) => p.state === "succeeded");
@@ -156,6 +159,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
                   : "No payment is recorded for this reservation (fixture data)."}
               </p>
             </div>
+            <BookingChat bookingId={booking.id} viewer="customer" otherName={v.partnerName || "your host"} messages={chat} open={chatOpen(booking, new Date())} timeZone={tz} />
             <TripMessages messages={messages} timeZone={tz} />
             <div className="flex flex-col gap-2">
               <Link href="/inbox" className={btnSecondary}><Inbox className="size-4" aria-hidden /> Open inbox</Link>

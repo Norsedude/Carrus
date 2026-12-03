@@ -5,6 +5,15 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-02
 
+### Customer and host chat (2026-12-02, branch `feat/booking-chat`)
+
+Migration `20261206000001_booking_messages.sql`.
+
+- **Chat (D-059, D-060):** one conversation per reservation between the customer and its host (an individual owner or a fleet company). Shown on the customer's trip page and confirmation page (works for guests) and on the partner's reservation page. Own messages on the right; Enter sends, Shift+Enter adds a line; the page checks for new messages every 15 seconds while it is open.
+- **Notifications:** each message puts a notice in the other side's inbox, linked to the conversation (`#messages`).
+- **Rules:** open for requests, upcoming and active trips, and for 30 days after the return; closed for cancelled, declined, expired and failed reservations. 1–2,000 characters; at most 20 messages per person per reservation in 10 minutes.
+- **Database function** `send_booking_message` (server only) works out whether the sender is the customer or the host and refuses anyone else; customers, the host and admins can read the conversation; nobody can write rows directly.
+- **Checks:** typecheck, lint, 172 unit tests and production build pass (after rebasing on the booking-dates work); all migrations applied in order in an in-memory Postgres with 19 chat checks (and the F7/F8 checks still pass); integration tests in `tests/integration/booking-chat.test.ts` run in GitHub Actions.
 ### Booking dates, fuel type and result cards (2026-12-02, branch `feature/booking-dates-fuel-type`)
 
 Migration `20261205000001_vehicle_fuel_type.sql`.

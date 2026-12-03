@@ -11,6 +11,7 @@ import { PriceBreakdownView } from "@/components/price";
 import { TripPlanner } from "@/components/trip-planner";
 import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { BookingChat } from "@/components/booking-chat";
 import { TripWeather } from "@/components/trip-weather";
 import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, cardCls } from "@/components/ui";
@@ -25,6 +26,7 @@ import { loadPickupPrep } from "@/server/booking/pickup-prep";
 import { expirePendingRequests } from "@/server/booking/requests";
 import type { VehicleSnapshot } from "@/server/booking/service";
 import { tripMessages } from "@/server/inbox";
+import { chatOpen, getMessages } from "@/server/messages/service";
 import { getCharges, getInspections } from "@/server/inspections/service";
 import { disputeDeadline, disputeWindowOpen } from "@/server/disputes/rules";
 import { getDisputes, hasOpenDispute } from "@/server/disputes/service";
@@ -50,13 +52,14 @@ export default async function TripPage({
   const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
   const price = b.price_snapshot as unknown as PriceBreakdown;
   const admin = createAdminClient();
-  const [inspections, { data: car }, prep, messages, charges, disputes] = await Promise.all([
+  const [inspections, { data: car }, prep, messages, charges, disputes, chat] = await Promise.all([
     getInspections(db, admin, b.id),
     admin.from("vehicles").select("latitude, longitude").eq("id", b.vehicle_id).maybeSingle(),
     loadPickupPrep(admin, b),
     tripMessages(admin, { bookingId: b.id }, b.customer_id),
     getCharges(db, b.id),
     getDisputes(db, b.id),
+    getMessages(db, b.id),
   ]);
   const pickup = inspections.find((i) => i.stage === "pickup");
   const returnRecord = inspections.find((i) => i.stage === "return");
@@ -167,6 +170,7 @@ export default async function TripPage({
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={v.timeZone} />
           ))}
+          <BookingChat bookingId={b.id} viewer="customer" otherName={v.partnerName || "your host"} messages={chat} open={chatOpen(b, new Date())} timeZone={v.timeZone} />
           <CancelReservation bookingId={b.id} back={`/trips/${b.id}`} preview={preview} timeZone={v.timeZone} open={cancelPanelOpen(cancel)} />
         </div>
         <aside className="h-fit space-y-4 lg:sticky lg:top-24">
