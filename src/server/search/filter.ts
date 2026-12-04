@@ -19,6 +19,7 @@ export function applyFilters(
     | "model"
     | "year"
     | "vehicleTypes"
+    | "fuelTypes"
     | "minPassengers"
     | "maxDailyCents"
     | "maxTotalCents"
@@ -32,6 +33,7 @@ export function applyFilters(
       if (criteria.model && !same(l.model, criteria.model)) return false;
       if (criteria.year && l.year !== criteria.year) return false;
       if (criteria.vehicleTypes.length > 0 && !criteria.vehicleTypes.includes(l.vehicleType)) return false;
+      if (criteria.fuelTypes?.length && !criteria.fuelTypes.includes(l.fuelType)) return false;
       if (l.seats < criteria.minPassengers) return false;
       // Daily budget and trip-total budget are separate filters.
       if (criteria.maxDailyCents !== undefined && l.dailyRateCents > criteria.maxDailyCents) return false;

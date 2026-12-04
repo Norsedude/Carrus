@@ -227,16 +227,16 @@ test.describe("compare", () => {
     const ids = `${fx.vehicles["CAR-001"]},${fx.vehicles["CAR-002"]}`;
     const url = `/compare?ids=${ids}&pickup=2026-12-10T10:00&return=2026-12-13T10:00&location=SJC`;
     await page.goto(url);
-    await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: /^Reserve/ })).toHaveCount(2);
     // Another customer books CAR-001 while this page is open.
     const q = await createQuote(admin, { vehicleId: fx.vehicles["CAR-001"], pickupAt: MATEO.pickup, returnAt: MATEO.ret, userId: fx.ids.customer2 });
     if (!q.ok) throw new Error("quote");
     await submitCheckout(admin, { userId: fx.ids.customer2, quoteId: q.quoteId, idempotencyKey: randomUUID(), contactName: "Cam", contactPhone: "408-555-0102", cardNumber: "4242424242424242" });
     // Continuing with the stale column is refused and explained.
-    await page.getByRole("button", { name: /Continue with 2024 Toyota Camry/ }).click();
+    await page.getByRole("button", { name: /Reserve\s?: 2024 Toyota Camry/ }).click();
     await expect(page.getByText("That vehicle is no longer available for these dates")).toBeVisible();
     await expect(page.getByText("No longer available for these dates", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Reserve/ })).toHaveCount(1);
     expect(await bookingCount()).toBe(1);
   });
 });
@@ -244,7 +244,7 @@ test.describe("compare", () => {
 test.describe("booking", () => {
   test("TC-PR01 / TC-PR03 / TC-CK01 / TC-B01 / TC-B02 / TC-BC01-03: reserve CAR-001 for $240 end to end", async ({ page }) => {
     await page.goto(SEARCH);
-    await card(page, "CAR-001").getByRole("link", { name: /View details/ }).click();
+    await card(page, "CAR-001").getByRole("link", { name: /^Reserve/ }).click();
     await expect(page.getByTestId("price-total")).toHaveText("$240.00");
     await page.getByRole("button", { name: "Reserve this vehicle" }).click();
 

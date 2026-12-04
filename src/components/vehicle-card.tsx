@@ -1,9 +1,8 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { startExternalDemoAction } from "@/app/actions/external-demo";
 import { ArrowUpRight, BadgeCheck, Building2, MapPin } from "lucide-react";
 import { VehicleImage } from "@/components/brand";
 import { CompareToggle } from "@/components/compare";
+import { FuelBadge } from "@/components/fuel";
 import { PhotoCredit } from "@/components/photo-credit";
 import { Badge, btnPrimary, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
@@ -19,10 +18,39 @@ export function vehicleHref(id: string, trip: { pickup: string; ret: string; loc
   return `/vehicles/${id}?${params.toString()}`;
 }
 
+/** Checkout for a listing Carrus does not hold itself (Carrus Fleet, demo and partner-feed offers). */
+export function externalCheckoutHref(
+  l: Pick<VehicleListing, "providerKey" | "providerListingId">,
+  trip: { pickup: string; ret: string; location: string; radius?: number },
+): string {
+  const params = new URLSearchParams({
+    providerKey: l.providerKey,
+    listingId: l.providerListingId,
+    location: trip.location,
+    pickup: trip.pickup,
+    return: trip.ret,
+    radius: radiusParam(trip.radius ?? DEFAULT_RADIUS_MILES),
+  });
+  return `/external/checkout/new?${params.toString()}`;
+}
+
+/**
+ * Where "Reserve" (and a click anywhere on a result) goes: a Carrus car's page,
+ * where the renter picks dates and books, or straight to checkout for other
+ * sources. Null when the result cannot be booked through Carrus.
+ */
+export function reserveHref(
+  l: Pick<VehicleListing, "id" | "bookingCapability" | "sourceUrl" | "providerKey" | "providerListingId">,
+  trip: { pickup: string; ret: string; location: string; radius?: number },
+): string | null {
+  if (l.bookingCapability === "native_booking") return vehicleHref(l.id, trip);
+  return l.sourceUrl ? externalCheckoutHref(l, trip) : null;
+}
+
 const wholeDollars = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : formatCents(cents));
 
 /** Carrus-managed listings (no outside company involved). */
-const OWN_FLEET = ["public-demo", "demo-external"];
+export const OWN_FLEET = ["public-demo", "demo-external"];
 
 /** Who lists the car: the host or rental company, Carrus Fleet, or the outside provider. */
 export function listedBy(l: Pick<VehicleListing, "partner" | "providerKey" | "providerName">): { name: string; kind: string; verified: boolean } {
@@ -31,19 +59,12 @@ export function listedBy(l: Pick<VehicleListing, "partner" | "providerKey" | "pr
   return { name: l.providerName, kind: "Rental company", verified: false };
 }
 
-/** A link to a result's details, or plain content when there is nowhere to go. */
-function CardLink({ href, external, hidden, className, children }: { href: string | null | undefined; external?: boolean; hidden?: boolean; className?: string; children: ReactNode }) {
-  if (!href) return <>{children}</>;
-  // The photo repeats the name link, so it is skipped by keyboard and screen readers.
-  const a11y = hidden ? { tabIndex: -1, "aria-hidden": true } : {};
-  return external ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...a11y}>{children}</a>
-  ) : (
-    <Link href={href} className={className} {...a11y}>{children}</Link>
-  );
-}
-
-/** Search result row: photo, the exact vehicle, who offers it, and the all-in total. */
+/**
+ * Search result row: photo, the exact vehicle, who offers it, and the all-in
+ * total. The whole card is one link (the "Reserve" button stretched over it),
+ * so the photo, the name and the button all go to the same place. Controls on
+ * top of it (compare, price breakdown, photo credit) sit above the overlay.
+ */
 export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: { pickup: string; ret: string; location: string; radius?: number } }) {
   const name = vehicleName(listing);
   const native = listing.bookingCapability === "native_booking";
@@ -51,13 +72,15 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
   const specs = [listing.year, `${listing.seats} seats`, listing.transmission, listing.vehicleType].join(" · ");
   const owner = listedBy(listing);
   const ownFleet = OWN_FLEET.includes(listing.providerKey);
-  // Photo and name open the listing: ours on Carrus, others on their own page.
-  const detailHref = native ? vehicleHref(listing.id, trip) : listing.sourceUrl;
+  const href = reserveHref(listing, trip);
+  // A pressed button must not shrink (scale) while stretched, or the click would miss the card.
+  const reserveCls = `${btnPrimary.replace("active:scale-[0.98] ", "")} after:absolute after:inset-0 after:z-0 after:rounded-2xl after:content-['']`;
+  const above = "relative z-10";
   return (
-    <li className="@container" data-testid="vehicle-card" data-code={listing.publicCode}>
-      <div className={`${cardCls} lift group grid h-full grid-cols-1 gap-5 p-4 @xl:grid-cols-[13rem_minmax(0,1fr)] @xl:p-5 @4xl:grid-cols-[15rem_minmax(0,1fr)_12rem]`}>
-      <div className="relative w-full @xl:row-span-2 @4xl:row-span-1">
-        <CardLink href={detailHref} external={!native} hidden className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+    <li className="@container" data-testid="vehicle-card" data-code={listing.publicCode} data-fuel={listing.fuelType}>
+      <div className={`${cardCls} lift group relative grid h-full grid-cols-1 gap-5 p-4 @xl:grid-cols-[13rem_minmax(0,1fr)] @xl:p-5 @4xl:grid-cols-[15rem_minmax(0,1fr)_12rem] ${href ? "cursor-pointer" : ""}`}>
+      <div className="w-full @xl:row-span-2 @4xl:row-span-1">
+        <div className="relative">
           <VehicleImage
             photoUrl={listing.photoUrl}
             name={name}
@@ -66,44 +89,42 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
             className="photo-luxe aspect-[3/2] w-full rounded-xl"
             sizes="(min-width: 768px) 16rem, 100vw"
           />
-        </CardLink>
-        {/* Every result can be compared: Carrus cars, demo listings and partner offers. */}
-        <div className="absolute left-2.5 top-2.5">
-          <CompareToggle
-            variant="overlay"
-            id={listing.id}
-            name={`${listing.make} ${listing.model}`}
-            pickup={trip.pickup}
-            ret={trip.ret}
-            location={trip.location}
-            snapshot={{
-              name: `${listing.make} ${listing.model}`,
-              photoUrl: listing.photoUrl,
-              year: listing.year,
-              type: listing.vehicleType,
-              seats: listing.seats,
-              transmission: listing.transmission,
-              exact: listing.exactMatch,
-              demo: listing.isMockSource,
-              offeredBy: owner.name,
-              distanceMiles: listing.distanceMiles,
-              dailyCents: listing.dailyRateCents,
-              totalCents: listing.price.totalCents,
-              days: listing.price.billableDays,
-              lines: listing.price.lines,
-              href: native ? vehicleHref(listing.id, trip) : (listing.sourceUrl ?? "#"),
-              external: !native,
-            }}
-          />
+          {/* Every result can be compared: Carrus cars, demo listings and partner offers. */}
+          <div className="absolute left-2.5 top-2.5 z-10">
+            <CompareToggle
+              variant="overlay"
+              id={listing.id}
+              name={`${listing.make} ${listing.model}`}
+              pickup={trip.pickup}
+              ret={trip.ret}
+              location={trip.location}
+              snapshot={{
+                name: `${listing.make} ${listing.model}`,
+                photoUrl: listing.photoUrl,
+                year: listing.year,
+                type: listing.vehicleType,
+                seats: listing.seats,
+                transmission: listing.transmission,
+                exact: listing.exactMatch,
+                demo: listing.isMockSource && !ownFleet,
+                offeredBy: owner.name,
+                distanceMiles: listing.distanceMiles,
+                dailyCents: listing.dailyRateCents,
+                totalCents: listing.price.totalCents,
+                days: listing.price.billableDays,
+                lines: listing.price.lines,
+                href: href ?? "#",
+                external: false,
+              }}
+            />
+          </div>
         </div>
-        <PhotoCredit credit={listing.photoCredit} className="mt-1.5" />
+        <PhotoCredit credit={listing.photoCredit} className={`${above} mt-1.5`} />
       </div>
 
       <div className="min-w-0 flex-1 space-y-2">
-        <h3 className="text-[1.6rem] text-gray-900">
-          <CardLink href={detailHref} external={!native} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            {listing.make} {listing.model}
-          </CardLink>
+        <h3 className="text-[1.6rem] text-gray-900 underline-offset-4 group-hover:underline" data-testid="card-name">
+          {listing.make} {listing.model}
         </h3>
         <p className="text-[0.95rem] text-gray-600">{specs}</p>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9rem] text-gray-500">
@@ -118,13 +139,14 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
           <span className="text-gray-500">· {owner.kind}{owner.verified ? ", verified" : ""}</span>
         </p>
         <p className="flex flex-wrap gap-1.5 pt-1">
+          <FuelBadge fuel={listing.fuelType} />
           {(listing.cancellationPolicy === "free_24h" || ownFleet) && <Badge tone="green">Free cancellation</Badge>}
           {listing.exactMatch ? <Badge tone="blue">Exact vehicle</Badge> : <Badge tone="amber">Or similar</Badge>}
           {listing.bookingMode === "request" && <Badge tone="neutral">Host approval</Badge>}
           {listing.isMockSource && !ownFleet && <Badge tone="amber">Demo</Badge>}
         </p>
         {!native && listing.sourceUrl && (
-          <details className="pt-1 text-sm text-gray-700">
+          <details className={`${above} w-fit max-w-full cursor-auto pt-1 text-sm text-gray-700`}>
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 [&::-webkit-details-marker]:hidden">
               Price breakdown
             </summary>
@@ -137,7 +159,7 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
                 {listing.price.depositCents > 0 && <div className="flex justify-between gap-4"><dt>Deposit</dt><dd>{formatCents(listing.price.depositCents)}</dd></div>}
               </dl>
               <p className="text-xs text-gray-500">{listing.cancellationPolicy}</p>
-              {listing.termsUrl && <a href={listing.termsUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-gray-900 underline underline-offset-4">Terms</a>}
+              {!ownFleet && listing.termsUrl && <a href={listing.termsUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-gray-900 underline underline-offset-4">Terms</a>}
             </div>
           </details>
         )}
@@ -152,25 +174,17 @@ export function VehicleCard({ listing, trip }: { listing: VehicleListing; trip: 
         <p className="text-sm text-gray-500">
           {listing.price.complete ? `${days} day${days === 1 ? "" : "s"} · all-in` : "Estimate"}
         </p>
-        {native ? (
-          <Link href={vehicleHref(listing.id, trip)} className={`${btnPrimary} mt-3 w-full @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3`}>
-            View details<span className="sr-only">: {name}</span>
-          </Link>
-        ) : listing.sourceUrl ? (
-          <>
-            <form action={startExternalDemoAction} className="mt-3 w-full @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3">
-              <input type="hidden" name="providerKey" value={listing.providerKey} />
-              <input type="hidden" name="listingId" value={listing.providerListingId} />
-              <input type="hidden" name="location" value={trip.location} />
-              <input type="hidden" name="pickup" value={trip.pickup} />
-              <input type="hidden" name="return" value={trip.ret} />
-              <input type="hidden" name="radius" value={radiusParam(trip.radius ?? DEFAULT_RADIUS_MILES)} />
-              <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap @xl:w-auto`}>{ownFleet ? "Reserve" : "Demo checkout"}<span className="sr-only">: {name}</span></button>
-            </form>
-            <a href={listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-sm text-gray-600 underline underline-offset-4 hover:text-gray-900">
-              {ownFleet ? "About this car" : listing.isMockSource ? "About this listing" : "Original listing"}<span className="sr-only">: {name}</span>
+        {href ? (
+          // A plain anchor for checkout links: following one starts an order, so it must not be prefetched.
+          native ? (
+            <Link href={href} className={`${reserveCls} mt-3 w-full whitespace-nowrap @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3`} data-testid="reserve">
+              Reserve<span className="sr-only">: {name}</span>
+            </Link>
+          ) : (
+            <a href={href} className={`${reserveCls} mt-3 w-full whitespace-nowrap @xl:ml-auto @xl:mt-0 @xl:w-auto @4xl:ml-0 @4xl:mt-3`} data-testid="reserve">
+              Reserve<span className="sr-only">: {name}</span>
             </a>
-          </>
+          )
         ) : (
           <p className="mt-2 text-xs text-gray-500">Not bookable on Carrus.</p>
         )}

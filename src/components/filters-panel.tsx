@@ -3,7 +3,9 @@
 import Form from "next/form";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FuelIcon } from "@/components/fuel";
 import { btnSecondary, inputCls } from "@/components/ui";
+import { FUEL_LABELS, FUEL_TYPES } from "@/lib/fuel";
 import { ANY_RADIUS_MILES, DEFAULT_RADIUS_MILES as DEFAULT_RADIUS, MAX_RADIUS_MILES, RADIUS_OPTIONS, RADIUS_STOPS, isAnyRadius, radiusParam } from "@/lib/radius";
 
 const TYPES = ["Sedan", "SUV", "Sports", "Luxury", "Minivan", "Van", "Truck"];
@@ -56,6 +58,8 @@ function AmountField({
 
 export type FilterValues = {
   types: string[];
+  /** Fuel types (gas, hybrid, electric); empty means any. */
+  fuels: string[];
   /** Null: no daily limit. */
   maxDaily: number | null;
   seats: number;
@@ -113,6 +117,7 @@ export function FiltersPanel({
   const [dailyText, setDailyText] = useState(values.maxDaily === null ? "" : String(values.maxDaily));
   const [dailyError, setDailyError] = useState(errors.maxDaily ?? "");
   const [types, setTypes] = useState<string[]>(values.types);
+  const [fuels, setFuels] = useState<string[]>(values.fuels);
   const [radius, setRadius] = useState(values.radius);
   const [radiusText, setRadiusText] = useState(isAnyRadius(values.radius) ? "" : String(values.radius));
   const [radiusError, setRadiusError] = useState(errors.radius ?? "");
@@ -213,6 +218,7 @@ export function FiltersPanel({
   /** Back to no filters (default radius), then search. */
   function clearAll() {
     setTypes([]);
+    setFuels([]);
     setMaxDaily(null);
     setDailyText("");
     setDailyError("");
@@ -278,6 +284,32 @@ export function FiltersPanel({
               </label>
             ))}
           </div>
+        </fieldset>
+      </Section>
+
+      <Section title="Fuel type" summary={fuels.length ? fuels.map((f) => FUEL_LABELS[f as keyof typeof FUEL_LABELS]?.replace(" (EV)", "") ?? f).join(", ") : "All"}>
+        <fieldset>
+          <legend className="sr-only">Fuel type</legend>
+          <div className="flex flex-wrap gap-2">
+            {FUEL_TYPES.map((f) => (
+              <label key={f} className="cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="fuel"
+                  value={f}
+                  checked={fuels.includes(f)}
+                  onChange={(e) => {
+                    setFuels((cur) => (e.target.checked ? [...cur, f] : cur.filter((x) => x !== f)));
+                    apply();
+                  }}
+                  className="peer sr-only"
+                  data-testid={`filter-fuel-${f}`}
+                />
+                <span className={`${chip} inline-flex items-center gap-1.5`}><FuelIcon fuel={f} className="size-3.5" />{f === "electric" ? "Electric (EV)" : f === "hybrid" ? "Hybrid" : "Gas"}</span>
+              </label>
+            ))}
+          </div>
+          {errors.fuel && <p className="mt-1.5 text-sm font-medium text-red-700">{errors.fuel}</p>}
         </fieldset>
       </Section>
 

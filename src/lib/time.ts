@@ -44,6 +44,11 @@ export function utcToZonedLocal(instant: Date, timeZone: string): string {
   return shifted.toISOString().slice(0, 16);
 }
 
+/** "HH:mm" from a local "YYYY-MM-DDTHH:mm" value, or `fallback` when it has none. */
+export function timeOfDay(local: string, fallback = "10:00"): string {
+  return /T(\d{2}:\d{2})/.exec(local)?.[1] ?? fallback;
+}
+
 export function formatDateTime(instant: Date | string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,

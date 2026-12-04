@@ -1,3 +1,4 @@
+import type { FuelType } from "@/lib/fuel";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import type { Coordinates } from "@/server/search/location";
 
@@ -32,6 +33,8 @@ export type SearchCriteria = {
   model?: string;
   year?: number;
   vehicleTypes: VehicleType[];
+  /** Empty: any fuel type. */
+  fuelTypes: FuelType[];
   minPassengers: number;
   /** Daily-rate budget. Distinct from the trip-total budget. */
   maxDailyCents?: number;
@@ -70,6 +73,7 @@ export type VehicleListing = {
   vehicleType: VehicleType;
   seats: number;
   transmission: string;
+  fuelType: FuelType;
   description: string;
   locationLabel: string;
   coordinates: Coordinates;

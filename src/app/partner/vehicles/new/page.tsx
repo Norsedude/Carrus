@@ -25,7 +25,7 @@ export default async function NewVehiclePage() {
         </section>
         <VehicleForm
           host={host}
-          initial={{ transmission: "Automatic" }}
+          initial={{ transmission: "Automatic", fuelType: "gas" }}
           locations={KNOWN_LOCATIONS.map((l) => ({ value: l.id, label: l.label }))}
           types={[...VEHICLE_TYPES]}
         />

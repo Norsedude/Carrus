@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { startBookingAction } from "@/app/actions/booking";
-import { startExternalDemoAction } from "@/app/actions/external-demo";
 import { VehicleImage } from "@/components/brand";
 import { CompareLinksNote, CompareRemove, CompareSync } from "@/components/compare";
 import { EmptySearchArt } from "@/components/illustrations";
 import { Badge, Notice, PageShell, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
-import { vehicleHref, vehicleName } from "@/components/vehicle-card";
+import { OWN_FLEET, externalCheckoutHref, listedBy, vehicleHref, vehicleName } from "@/components/vehicle-card";
+import { FUEL_LABELS } from "@/lib/fuel";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -101,9 +101,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     ["Type", (c) => c.listing.vehicleType],
     ["Seats", (c) => String(c.listing.seats)],
     ["Transmission", (c) => c.listing.transmission],
+    ["Fuel", (c) => FUEL_LABELS[c.listing.fuelType]],
     ["Match", (c) => (c.listing.exactMatch ? "Exact vehicle" : "Or similar")],
     ["Distance", (c) => (c.distance === null ? "Unknown" : `${c.distance.toFixed(1)} mi`)],
-    ["Offered by", (c) => (c.listing.partner ? `${c.listing.partner.displayName}${c.listing.partner.verified ? " (verified)" : ""}` : c.listing.providerName)],
+    ["Offered by", (c) => { const o = listedBy(c.listing); return `${o.name}${o.verified ? " (verified)" : ""}`; }],
     ["Daily rate", (c) => formatCents(c.listing.dailyRateCents)],
   ];
 
@@ -139,19 +140,20 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               <td className="w-36 p-4" />
               {columns.map((c) => {
                 const name = vehicleName(c.listing);
-                const href = c.native ? vehicleHref(c.id, trip) : (c.listing.sourceUrl ?? "#");
+                // Same destination as Reserve: the car's page, or checkout (compare searches 100 miles out).
+                const href = c.native ? vehicleHref(c.id, trip) : externalCheckoutHref(c.listing, { ...trip, radius: 100 });
                 return (
                   <th key={c.id} scope="col" className="group border-l hairline bg-white p-4 text-left align-top" data-testid="compare-column" data-code={c.listing.publicCode}>
                     {/* The photo repeats the name link, so keyboards and screen readers skip it. */}
-                    <a href={href} tabIndex={-1} aria-hidden target={c.native ? undefined : "_blank"} rel={c.native ? undefined : "noopener noreferrer"} className="block w-full max-w-60" data-testid="compare-photo-link">
+                    <a href={href} tabIndex={-1} aria-hidden className="block w-full max-w-60" data-testid="compare-photo-link">
                       <VehicleImage photoUrl={c.listing.photoUrl} name={name} type={c.listing.vehicleType} color={c.listing.color} className="photo-luxe mb-3 aspect-[3/2] w-full rounded-xl" sizes="15rem" />
                     </a>
-                    <Link href={href} target={c.native ? undefined : "_blank"} rel={c.native ? undefined : "noopener noreferrer"} className="inline-block py-1 text-lg font-semibold text-gray-900 underline-offset-4 hover:underline">
+                    <a href={href} className="inline-block py-1 text-lg font-semibold text-gray-900 underline-offset-4 hover:underline">
                       {name}
-                    </Link>
+                    </a>
                     <p className="mt-2 flex flex-wrap gap-1.5">
                       {c.listing.price.totalCents === cheapest && columns.length > 1 && <Badge tone="green">Lowest total</Badge>}
-                      {c.listing.isMockSource && <Badge tone="amber">Demo</Badge>}
+                      {c.listing.isMockSource && !OWN_FLEET.includes(c.listing.providerKey) && <Badge tone="amber">Demo</Badge>}
                     </p>
                     <p className={`mt-1.5 text-xs font-medium ${c.available ? "text-emerald-800" : "text-red-700"}`}>
                       {c.available ? "Available for these dates" : "No longer available for these dates"}
@@ -209,20 +211,13 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                         <input type="hidden" name="location" value={location} />
                         <input type="hidden" name="back" value={self} />
                         <button type="submit" className={`${btnPrimary} w-full`}>
-                          Continue<span className="sr-only"> with {name}</span>
+                          Reserve<span className="sr-only">: {name}</span>
                         </button>
                       </form>
                     ) : (
-                      <form action={startExternalDemoAction}>
-                        <input type="hidden" name="providerKey" value={c.listing.providerKey} />
-                        <input type="hidden" name="listingId" value={c.listing.providerListingId} />
-                        <input type="hidden" name="location" value={location} />
-                        <input type="hidden" name="pickup" value={pickup} />
-                        <input type="hidden" name="return" value={ret} />
-                        <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap`}>
-                          Demo checkout<span className="sr-only"> for {name}</span>
-                        </button>
-                      </form>
+                      <a href={externalCheckoutHref(c.listing, { ...trip, radius: 100 })} className={`${btnPrimary} w-full whitespace-nowrap`}>
+                        Reserve<span className="sr-only">: {name}</span>
+                      </a>
                     )}
                     <CompareRemove id={c.id} name={name} ids={shownIds} pickup={pickup} ret={ret} location={location} />
                   </td>

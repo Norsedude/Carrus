@@ -3,7 +3,7 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { Send } from "lucide-react";
 import { sendSupportMessageAction, type SupportState } from "@/app/actions/support";
-import { Field, Notice, btnPrimary, btnSecondary, inputCls } from "@/components/ui";
+import { Field, Notice, RequiredMark, RequiredNote, btnPrimary, btnSecondary, inputCls } from "@/components/ui";
 import { SUPPORT, SUPPORT_TOPICS } from "@/lib/support";
 
 function Bubble({ from, children }: { from: "agent" | "you"; children: ReactNode }) {
@@ -55,6 +55,7 @@ function ChatForm({ initial, onReset }: { initial: SupportState; onReset: () => 
         <span className="sm:whitespace-nowrap">Hi! Tell us what’s going on and we’ll reply by email.</span>
       </Bubble>
 
+      <RequiredNote />
       {state.message && (
         <Notice tone="error">
           <span data-testid="support-message">{state.message}</span>
@@ -62,7 +63,7 @@ function ChatForm({ initial, onReset }: { initial: SupportState; onReset: () => 
       )}
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium text-gray-800">What is this about?</legend>
+        <legend className="mb-2 text-sm font-medium text-gray-800">What is this about?<RequiredMark /></legend>
         <div className="flex flex-wrap gap-2">
           {SUPPORT_TOPICS.map((t) => (
             <label key={t.value} className="cursor-pointer">
@@ -77,17 +78,21 @@ function ChatForm({ initial, onReset }: { initial: SupportState; onReset: () => 
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Your name" name="name" autoComplete="name" defaultValue={state.values.name} error={e.name} />
-        <Field label="Email for our reply" name="email" type="email" autoComplete="email" defaultValue={state.values.email} error={e.email} />
+        <Field label="Your name" name="name" required autoComplete="name" defaultValue={state.values.name} error={e.name} />
+        <Field label="Email for our reply" name="email" type="email" required autoComplete="email" defaultValue={state.values.email} error={e.email} />
       </div>
 
       <div>
-        <label htmlFor="support-message" className="mb-1.5 block text-sm font-medium text-gray-800">
-          Your message
-        </label>
+        <div className="mb-1.5 flex items-baseline">
+          <label htmlFor="support-message" className="block text-sm font-medium text-gray-800">
+            Your message
+          </label>
+          <RequiredMark />
+        </div>
         <textarea
           id="support-message"
           name="message"
+          required
           rows={4}
           maxLength={2000}
           defaultValue={state.values.message}

@@ -7,7 +7,9 @@ import { Building2, Camera, ChevronLeft, ChevronRight, Cog, FileText, ImagePlus,
 import { uploadPhotosAction, uploadVehicleDocumentAction } from "@/app/actions/listing";
 import { saveVehicleAction, type VehicleFormState } from "@/app/actions/partner";
 import { VehicleImage } from "@/components/brand";
-import { Badge, Field, Notice, btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "@/components/ui";
+import { FuelBadge, FuelIcon, fuelOf } from "@/components/fuel";
+import { FUEL_DETAILS, FUEL_TYPES, FUEL_LABELS, isFuelType } from "@/lib/fuel";
+import { Badge, Field, Notice, RequiredMark, RequiredNote, btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "@/components/ui";
 import { downscaleImage } from "@/lib/client-image";
 
 const MAX_PHOTOS = 8;
@@ -20,11 +22,11 @@ const DOC_KINDS = [
 
 export type HostProfile = { name: string; kind: string; memberSince: string; liveListings: number };
 
-function SelectField({ label, name, options, value, error }: { label: string; name: string; options: { value: string; label: string }[]; value?: string; error?: string }) {
+function SelectField({ label, name, options, value, error, required }: { label: string; name: string; options: { value: string; label: string }[]; value?: string; error?: string; required?: boolean }) {
   return (
     <div>
-      <label htmlFor={`f-${name}`} className="mb-1 block text-sm font-medium text-gray-800">{label}</label>
-      <select id={`f-${name}`} name={name} defaultValue={value ?? ""} className={inputCls} aria-invalid={error ? true : undefined} aria-describedby={error ? `f-${name}-error` : undefined}>
+      <div className="mb-1 flex items-baseline"><label htmlFor={`f-${name}`} className="block text-sm font-medium text-gray-800">{label}</label>{required && <RequiredMark />}</div>
+      <select id={`f-${name}`} name={name} required={required} defaultValue={value ?? ""} className={inputCls} aria-invalid={error ? true : undefined} aria-describedby={error ? `f-${name}-error` : undefined}>
         <option value="" disabled>Choose…</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
@@ -115,7 +117,7 @@ export function VehicleForm({
   function readLive(form: HTMLFormElement) {
     const fd = new FormData(form);
     const next: Record<string, string> = {};
-    for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "description", "locationId", "dailyRate", "bookingMode"]) next[key] = String(fd.get(key) ?? "");
+    for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "fuelType", "description", "locationId", "dailyRate", "bookingMode"]) next[key] = String(fd.get(key) ?? "");
     setLive(next);
   }
 
@@ -238,16 +240,20 @@ export function VehicleForm({
         )}
 
         <section aria-labelledby="details-heading" className={`${cardCls} space-y-5 p-5 sm:p-6`}>
-          <h2 id="details-heading" className="text-2xl text-gray-900">The car</h2>
+          <div>
+            <h2 id="details-heading" className="text-2xl text-gray-900">The car</h2>
+            <RequiredNote className="mt-1" />
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Make" name="make" defaultValue={v.make} error={e.make} />
-            <Field label="Model" name="model" defaultValue={v.model} error={e.model} />
-            <Field label="Year" name="year" inputMode="numeric" defaultValue={v.year} error={e.year} />
+            <Field label="Make" name="make" required defaultValue={v.make} error={e.make} />
+            <Field label="Model" name="model" required defaultValue={v.model} error={e.model} />
+            <Field label="Year" name="year" required inputMode="numeric" defaultValue={v.year} error={e.year} />
             <Field label="Color" name="color" defaultValue={v.color} error={e.color} />
-            <SelectField label="Vehicle type" name="vehicleType" value={v.vehicleType} error={e.vehicleType} options={types.map((t) => ({ value: t, label: t }))} />
-            <Field label="Seats" name="seats" inputMode="numeric" defaultValue={v.seats} error={e.seats} />
+            <SelectField label="Vehicle type" name="vehicleType" required value={v.vehicleType} error={e.vehicleType} options={types.map((t) => ({ value: t, label: t }))} />
+            <Field label="Seats" name="seats" required inputMode="numeric" defaultValue={v.seats} error={e.seats} />
             <SelectField label="Transmission" name="transmission" value={v.transmission || "Automatic"} options={[{ value: "Automatic", label: "Automatic" }, { value: "Manual", label: "Manual" }]} />
-            <SelectField label="Pickup location" name="locationId" value={v.locationId} error={e.locationId} options={locations} />
+            <FuelTypeField value={v.fuelType} error={e.fuelType} />
+            <SelectField label="Pickup location" name="locationId" required value={v.locationId} error={e.locationId} options={locations} />
           </div>
           <div>
             <label htmlFor="f-description" className="mb-1 block text-sm font-medium text-gray-800">Description</label>
@@ -258,7 +264,7 @@ export function VehicleForm({
         <section aria-labelledby="price-heading" className={`${cardCls} space-y-5 p-5 sm:p-6`}>
           <h2 id="price-heading" className="text-2xl text-gray-900">Price and booking</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Daily rate ($)" name="dailyRate" inputMode="decimal" defaultValue={v.dailyRate} error={e.dailyRate} hint="Before fees. Customers always see the full itemized total." />
+            <Field label="Daily rate ($)" name="dailyRate" required inputMode="decimal" defaultValue={v.dailyRate} error={e.dailyRate} hint="Before fees. Customers always see the full itemized total." />
             <SelectField
               label="Booking mode"
               name="bookingMode"
@@ -273,8 +279,8 @@ export function VehicleForm({
             <legend className="px-1 text-sm font-semibold text-gray-900">Availability</legend>
             <p className="text-xs text-gray-500">Add one window per period the car can be rented. Times are in the pickup location&apos;s time zone.</p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Available from" name="availableFrom" type="datetime-local" defaultValue={v.availableFrom} error={e.availableFrom} />
-              <Field label="Available until" name="availableUntil" type="datetime-local" defaultValue={v.availableUntil} error={e.availableUntil} />
+              <Field label="Available from" name="availableFrom" type="datetime-local" required defaultValue={v.availableFrom} error={e.availableFrom} />
+              <Field label="Available until" name="availableUntil" type="datetime-local" required defaultValue={v.availableUntil} error={e.availableUntil} />
             </div>
             {extra.map((w, i) => (
               <div key={w.key} className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]" data-testid="window-row">
@@ -334,6 +340,36 @@ export function VehicleForm({
   );
 }
 
+/** Gas, hybrid or electric, as three picture tiles. Spans the full row of the details grid. */
+function FuelTypeField({ value, error }: { value?: string; error?: string }) {
+  return (
+    <fieldset className="sm:col-span-2" aria-describedby={error ? "f-fuelType-error" : "f-fuelType-hint"}>
+      <legend className="mb-1 block text-sm font-medium text-gray-800">Fuel type<RequiredMark /></legend>
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Fuel type">
+        {FUEL_TYPES.map((fuel) => (
+          <label key={fuel} className="cursor-pointer">
+            <input type="radio" name="fuelType" value={fuel} defaultChecked={value === fuel} required className="peer sr-only" data-testid={`fuel-${fuel}`} />
+            <span className="flex h-full items-start gap-3 rounded-xl border border-gray-300 p-3 transition-colors hover:border-gray-900 peer-checked:border-accent peer-checked:bg-accent-soft peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-accent">
+                <FuelIcon fuel={fuel} className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-gray-900">{fuel === "gas" ? "Gas (ICE)" : FUEL_DETAILS[fuel].title}</span>
+                <span className="block text-xs text-gray-600">{fuel === "gas" ? "Gasoline engine" : fuel === "hybrid" ? "Gas plus electric motor" : "Battery electric, plugs in"}</span>
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {error ? (
+        <p id="f-fuelType-error" className="mt-1 text-sm font-medium text-red-700">{error}</p>
+      ) : (
+        <p id="f-fuelType-hint" className="mt-1 text-xs text-gray-500">Shown to renters on search results and the listing, and used for their fuel or charging cost estimate.</p>
+      )}
+    </fieldset>
+  );
+}
+
 function QueueDocument({ onAdd }: { onAdd: (file: File | undefined, kind: string) => void }) {
   const [kind, setKind] = useState("registration");
   return (
@@ -367,6 +403,7 @@ export function ListingPreview({ values, photos, host, locations }: { values: Re
     { icon: Users, label: values.seats ? `${values.seats} seats` : "Seats" },
     { icon: Tag, label: values.vehicleType || "Type" },
     { icon: Cog, label: values.transmission || "Automatic" },
+    { icon: null, label: isFuelType(values.fuelType) ? FUEL_LABELS[values.fuelType] : "Fuel type" },
     { icon: Palette, label: values.color || "Color" },
   ];
   return (
@@ -385,6 +422,7 @@ export function ListingPreview({ values, photos, host, locations }: { values: Re
           </span>
           <Badge tone="green">Verified listing</Badge>
           <Badge tone="blue">Exact vehicle</Badge>
+          {isFuelType(values.fuelType) && <FuelBadge fuel={values.fuelType} />}
           {values.bookingMode === "request" && <Badge tone="amber">Host approval required</Badge>}
         </p>
 
@@ -407,10 +445,10 @@ export function ListingPreview({ values, photos, host, locations }: { values: Re
                 ))}
               </ul>
             )}
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {glance.map(({ icon: Icon, label }) => (
                 <li key={label} className={`${cardCls} p-3`}>
-                  <Icon className="size-5 text-accent" aria-hidden />
+                  {Icon ? <Icon className="size-5 text-accent" aria-hidden /> : <FuelIcon fuel={fuelOf(values.fuelType)} className="size-5 text-accent" />}
                   <p className="mt-1.5 text-sm font-semibold text-gray-900">{label}</p>
                 </li>
               ))}

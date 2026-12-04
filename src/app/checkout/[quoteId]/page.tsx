@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { CheckoutForm } from "@/app/checkout/[quoteId]/checkout-form";
+import { BookingDates } from "@/components/booking-dates";
 import { PriceBreakdownView } from "@/components/price";
 import { TripSummary } from "@/components/trip-summary";
 import { PageShell, cardCls } from "@/components/ui";
@@ -14,8 +15,9 @@ import { getQuoteView } from "@/server/booking/service";
 
 export const metadata: Metadata = { title: "Checkout" };
 
-export default async function CheckoutPage({ params }: { params: Promise<{ quoteId: string }> }) {
+export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ quoteId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { quoteId } = await params;
+  const cal = (await searchParams).cal;
   // No account needed: guests enter an email in the form below.
   const user = await getSessionUser();
   const view = await getQuoteView(createAdminClient(), quoteId, user?.id ?? null);
@@ -33,8 +35,19 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
       intro={user ? "Your details and card on file are filled in. Review and reserve." : "No account needed: add your details and pay with the card on file."}
     >
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="min-w-0 space-y-6">
+        <BookingDates
+          vehicle={{ vehicleId: quote.vehicleId, timeZone: quote.vehicle.timeZone, locationLabel: quote.vehicle.locationLabel }}
+          pickupAt={new Date(quote.pickupAt)}
+          returnAt={new Date(quote.returnAt)}
+          step="checkout"
+          path={`/checkout/${quote.id}`}
+          cal={Array.isArray(cal) ? cal[0] : cal}
+        />
         <div className={`${cardCls} p-5`}>
+          {/* Keyed by quote: new dates make a new quote, which needs its own payment idempotency key. */}
           <CheckoutForm
+            key={quote.id}
             quoteId={quote.id}
             amountLabel={formatCents(quote.breakdown.dueNowCents)}
             backHref={`/booking/${quote.id}`}
@@ -55,6 +68,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ quote
               },
             }}
           />
+        </div>
         </div>
         <aside className={`${cardCls} h-fit space-y-5 p-5`}>
           <TripSummary vehicle={quote.vehicle} pickupAt={quote.pickupAt} returnAt={quote.returnAt} compact />

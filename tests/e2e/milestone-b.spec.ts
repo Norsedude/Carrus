@@ -31,7 +31,7 @@ test("request to book: customer requests, partner approves, both get inbox updat
   await login(page, "test.customer");
   await page.goto(SEARCH);
   await expect(card(page, "CAR-002").getByText("Host approval")).toBeVisible();
-  await card(page, "CAR-002").getByRole("link", { name: /View details/ }).click();
+  await card(page, "CAR-002").getByRole("link", { name: /^Reserve/ }).click();
   await expect(page.getByRole("heading", { name: "Availability" })).toBeVisible();
   await expect(page.locator('[data-status="available"]').first()).toBeVisible();
   await page.getByRole("button", { name: "Request to book" }).click();
@@ -95,13 +95,15 @@ test("partner adds a second availability window, request mode and a photo", asyn
   await page.goto(`/partner/vehicles/${fx.vehicles["CAR-003"]}/edit#photos`);
   const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4b20000000049454e44ae426082", "hex");
   await page.getByLabel("Add photos").setInputFiles({ name: "corolla.png", mimeType: "image/png", buffer: png });
-  await page.getByRole("button", { name: "Upload" }).click();
+  // Two Upload buttons (photos and documents): use the photo form.
+  await page.locator("form").filter({ hasText: "Add photos" }).getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("1 photo added.")).toBeVisible();
   await expect(page.getByTestId("photo-list").locator("img")).toHaveCount(1);
-  await expect(page.getByText("Cover photo")).toBeVisible();
+  await expect(page.getByTestId("photo-list").getByText("Cover photo")).toBeVisible();
   // A non-image is refused without storing anything.
   await page.getByLabel("Add photos").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not really an image") });
-  await page.getByRole("button", { name: "Upload" }).click();
+  // Two Upload buttons (photos and documents): use the photo form.
+  await page.locator("form").filter({ hasText: "Add photos" }).getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText(/not a JPG, PNG or WebP image/)).toBeVisible();
   await expect(page.getByTestId("photo-list").locator("img")).toHaveCount(1);
 });

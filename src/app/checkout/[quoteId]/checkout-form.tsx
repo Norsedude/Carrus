@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { CreditCard, UserRoundCheck } from "lucide-react";
 import { checkoutAction, type CheckoutState } from "@/app/actions/booking";
 import { CheckoutDocumentsNote } from "@/components/checkout-documents";
-import { Field, Notice, btnPrimary, btnSecondary } from "@/components/ui";
+import { Field, Notice, RequiredMark, RequiredNote, btnPrimary, btnSecondary } from "@/components/ui";
 import type { DocumentKind } from "@/lib/pickup-tasks";
 
 export function CheckoutForm({
@@ -56,6 +56,7 @@ export function CheckoutForm({
 
       <fieldset className="space-y-4">
         <legend className="text-base font-semibold text-gray-900">Driver contact</legend>
+        <RequiredNote />
         {fromAccount && (
           <p className="flex items-center gap-2 text-sm text-gray-600" data-testid="contact-from-account">
             <UserRoundCheck className="size-4 text-accent" aria-hidden /> Filled in from your account. Changes here are saved to your profile.
@@ -71,14 +72,15 @@ export function CheckoutForm({
             label="Email"
             name="guestEmail"
             type="email"
+            required
             autoComplete="email"
             defaultValue={state.values.guestEmail}
             error={e.guestEmail}
             hint="Your confirmation is saved to this email. No account or password needed."
           />
         )}
-        <Field label="Full name" name="contactName" autoComplete="name" defaultValue={state.values.contactName} error={e.contactName} />
-        <Field label="Mobile phone" name="contactPhone" type="tel" autoComplete="tel" defaultValue={state.values.contactPhone} error={e.contactPhone} hint="Shared with the rental partner for this reservation." />
+        <Field label="Full name" name="contactName" required autoComplete="name" defaultValue={state.values.contactName} error={e.contactName} />
+        <Field label="Mobile phone" name="contactPhone" type="tel" required autoComplete="tel" defaultValue={state.values.contactPhone} error={e.contactPhone} hint="Shared with the rental partner for this reservation." />
       </fieldset>
 
       <CheckoutDocumentsNote onFile={docsOnFile} guest={guest} />
@@ -111,11 +113,11 @@ export function CheckoutForm({
               <code className="font-mono">4000 0000 0000 0077</code> approves after a short delay. Any future expiry, any 3-digit code and any 5-digit
               ZIP work. Card details are not stored.
             </Notice>
-            <Field label="Card number" name="cardNumber" inputMode="numeric" autoComplete="off" error={e.cardNumber} />
+            <Field label="Card number" name="cardNumber" required inputMode="numeric" autoComplete="off" error={e.cardNumber} />
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Expiry (MM/YY)" name="cardExpiry" autoComplete="off" placeholder="12/30" defaultValue={state.values.cardExpiry} error={e.cardExpiry} />
-              <Field label="Security code" name="cardCvc" inputMode="numeric" autoComplete="off" error={e.cardCvc} />
-              <Field label="Billing ZIP" name="cardZip" inputMode="numeric" autoComplete="off" defaultValue={state.values.cardZip} error={e.cardZip} />
+              <Field label="Expiry (MM/YY)" name="cardExpiry" required autoComplete="off" placeholder="12/30" defaultValue={state.values.cardExpiry} error={e.cardExpiry} />
+              <Field label="Security code" name="cardCvc" required inputMode="numeric" autoComplete="off" error={e.cardCvc} />
+              <Field label="Billing ZIP" name="cardZip" required inputMode="numeric" autoComplete="off" defaultValue={state.values.cardZip} error={e.cardZip} />
             </div>
           </div>
         )}
@@ -126,7 +128,7 @@ export function CheckoutForm({
           <input type="checkbox" name="terms" className="mt-0.5 size-4 accent-brand" aria-invalid={e.terms ? true : undefined} aria-describedby={e.terms ? "terms-error" : undefined} />
           <span>
             I have reviewed the price, the cancellation policy and the charges that can apply at return, and I agree to the
-            rental terms for this prototype.
+            rental terms for this prototype.<RequiredMark />
           </span>
         </label>
         {e.terms && <p id="terms-error" className="mt-1 text-sm font-medium text-red-700">{e.terms}</p>}

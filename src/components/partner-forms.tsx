@@ -7,13 +7,13 @@ import { useActionState, useState } from "react";
 import type { FormState } from "@/app/actions/auth";
 import { deletePhotoAction, deleteVehicleDocumentAction, makePrimaryPhotoAction, movePhotoAction, uploadPhotosAction, uploadVehicleDocumentAction, type PhotoState } from "@/app/actions/listing";
 import { applyToFleetAction } from "@/app/actions/partner";
-import { Field, Notice, btnPrimary, inputCls } from "@/components/ui";
+import { Field, Notice, RequiredMark, RequiredNote, btnPrimary, inputCls } from "@/components/ui";
 
-function SelectField({ label, name, options, value, error }: { label: string; name: string; options: { value: string; label: string }[]; value?: string; error?: string }) {
+function SelectField({ label, name, options, value, error, required }: { label: string; name: string; options: { value: string; label: string }[]; value?: string; error?: string; required?: boolean }) {
   return (
     <div>
-      <label htmlFor={`f-${name}`} className="mb-1 block text-sm font-medium text-gray-800">{label}</label>
-      <select id={`f-${name}`} name={name} defaultValue={value ?? ""} className={inputCls} aria-invalid={error ? true : undefined} aria-describedby={error ? `f-${name}-error` : undefined}>
+      <div className="mb-1 flex items-baseline"><label htmlFor={`f-${name}`} className="block text-sm font-medium text-gray-800">{label}</label>{required && <RequiredMark />}</div>
+      <select id={`f-${name}`} name={name} required={required} defaultValue={value ?? ""} className={inputCls} aria-invalid={error ? true : undefined} aria-describedby={error ? `f-${name}-error` : undefined}>
         <option value="" disabled>Choose…</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
@@ -31,11 +31,12 @@ export function FleetApplicationForm({ email }: { email: string }) {
   return (
     <form action={action} noValidate className="space-y-4">
       {state.message && <Notice tone={state.tone ?? "error"}>{state.message}</Notice>}
-      <SelectField label="I am applying as" name="kind" value={v.kind} error={e.kind} options={[{ value: "individual", label: "An individual owner" }, { value: "company", label: "A rental company or fleet operator" }]} />
-      <Field label="Name customers will see" name="displayName" defaultValue={v.displayName} error={e.displayName} />
-      <Field label="Contact email" name="contactEmail" type="email" defaultValue={v.contactEmail} error={e.contactEmail} />
+      <RequiredNote />
+      <SelectField label="I am applying as" name="kind" required value={v.kind} error={e.kind} options={[{ value: "individual", label: "An individual owner" }, { value: "company", label: "A rental company or fleet operator" }]} />
+      <Field label="Name customers will see" name="displayName" required defaultValue={v.displayName} error={e.displayName} />
+      <Field label="Contact email" name="contactEmail" type="email" required defaultValue={v.contactEmail} error={e.contactEmail} />
       <Field label="Contact phone (optional)" name="contactPhone" type="tel" defaultValue={v.contactPhone} error={e.contactPhone} />
-      <Field label="Vehicles you plan to list" name="fleetSize" inputMode="numeric" defaultValue={v.fleetSize} error={e.fleetSize} />
+      <Field label="Vehicles you plan to list" name="fleetSize" required inputMode="numeric" defaultValue={v.fleetSize} error={e.fleetSize} />
       <div>
         <label htmlFor="f-notes" className="mb-1 block text-sm font-medium text-gray-800">Anything we should know (optional)</label>
         <textarea id="f-notes" name="notes" rows={3} defaultValue={v.notes} className={inputCls} />

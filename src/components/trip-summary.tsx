@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { VehicleImage } from "@/components/brand";
+import { FuelBadge } from "@/components/fuel";
 import { CANCELLATION_TEXT } from "@/components/price";
+import { isFuelType } from "@/lib/fuel";
 import { formatDateTime } from "@/lib/time";
 import type { VehicleSnapshot } from "@/server/booking/service";
 
@@ -27,6 +29,7 @@ export function TripSummary({ vehicle, pickupAt, returnAt, compact, photo }: { v
           {vehicle.color ? `${vehicle.color} · ` : ""}
           {vehicle.vehicleType} · {vehicle.seats} seats · {vehicle.transmission} · Listing {vehicle.publicCode}
         </p>
+        {isFuelType(vehicle.fuelType) && <p className="mt-1.5"><FuelBadge fuel={vehicle.fuelType} /></p>}
         <p className="mt-1 font-bold text-gray-900">This reservation is for this exact vehicle.</p>
         <dl className="mt-3 space-y-1">
           <div><dt className="inline text-gray-500">Pickup: </dt><dd className="inline text-gray-900">{formatDateTime(pickupAt, vehicle.timeZone)}</dd></div>

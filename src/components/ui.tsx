@@ -19,6 +19,23 @@ export const cardCls = "rounded-2xl border hairline bg-white";
 export const eyebrowCls =
   "inline-flex items-center rounded-full border border-accent/40 bg-accent-soft/60 px-3 py-1 text-[0.72rem] font-medium uppercase tracking-[0.16em] text-accent";
 
+/** Red asterisk after a required field's label. Screen readers hear "required" from the field itself. */
+export function RequiredMark() {
+  return (
+    <span aria-hidden className="ml-0.5 font-semibold text-red-600">*</span>
+  );
+}
+
+/** Explains the asterisk; place once near the top of a form with required fields. */
+export function RequiredNote({ className = "" }: { className?: string }) {
+  return (
+    <p className={`text-xs text-gray-600 ${className}`}>
+      Fields marked <span aria-hidden className="font-semibold text-red-600">*</span>
+      <span className="sr-only">with an asterisk</span> are required.
+    </p>
+  );
+}
+
 export function Field({
   label,
   name,
@@ -30,9 +47,13 @@ export function Field({
   const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-800">
-        {label}
-      </label>
+      {/* The asterisk sits beside the label, not in it, so the field's name stays exactly the label text. */}
+      <div className="mb-1.5 flex items-baseline">
+        <label htmlFor={id} className="block text-sm font-medium text-gray-800">
+          {label}
+        </label>
+        {input.required && <RequiredMark />}
+      </div>
       {input.type === "password" ? (
         <PasswordInput
           {...input}

@@ -1,3 +1,4 @@
+import { FUEL_TYPES, inferFuelType } from "@/lib/fuel";
 import { z } from "zod";
 import type { ProviderAdapter, ProviderQuery } from "@/server/search/gateway";
 import type { VehicleListing } from "@/server/search/types";
@@ -25,6 +26,8 @@ const listingSchema = z.object({
   vehicleType: z.enum(["Sedan", "SUV", "Sports", "Luxury", "Minivan", "Van", "Truck"]),
   seats: z.number().int().min(1).max(30),
   transmission: z.string().min(1).max(80),
+  // Optional: inferred from make, model and transmission when a feed omits it.
+  fuelType: z.enum(FUEL_TYPES).nullish(),
   description: z.string().max(5000).nullish().transform((value) => value ?? ""),
   locationLabel: z.string().min(1).max(200),
   coordinates: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
@@ -111,6 +114,7 @@ export function normalizePartnerListing(raw: z.infer<typeof listingSchema>, feed
     vehicleType: raw.vehicleType,
     seats: raw.seats,
     transmission: raw.transmission,
+    fuelType: raw.fuelType ?? inferFuelType(raw),
     description: raw.description,
     locationLabel: raw.locationLabel,
     coordinates: raw.coordinates,

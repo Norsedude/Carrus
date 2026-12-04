@@ -1,3 +1,4 @@
+import { inferFuelType } from "@/lib/fuel";
 import type { ProviderAdapter, ProviderQuery } from "@/server/search/gateway";
 import { nearestMetro } from "@/lib/regional-rates";
 import { KNOWN_LOCATIONS, distanceMiles, offsetByMiles, type Coordinates } from "@/server/search/location";
@@ -316,6 +317,7 @@ export function buildPublicDemoListing(
     vehicleType: car.type,
     seats: car.seats,
     transmission: car.transmission,
+    fuelType: inferFuelType(car),
     description: `${YEAR} ${car.make} ${car.model}, a real model listed in the NHTSA vehicle database. The price, pickup point and availability are generated for this Carrus demo; this is not a real rental offer.`,
     locationLabel: pickup.label,
     coordinates: pickup.coordinates,

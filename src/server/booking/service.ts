@@ -23,6 +23,8 @@ export type VehicleSnapshot = {
   vehicleType: string;
   seats: number;
   transmission: string;
+  /** Absent on bookings made before fuel types existed. */
+  fuelType?: string;
   locationLabel: string;
   timeZone: string;
   dailyRateCents: number;
@@ -78,6 +80,7 @@ export async function createQuote(
     vehicleType: row.vehicle_type,
     seats: row.seats,
     transmission: row.transmission,
+    fuelType: row.fuel_type,
     locationLabel: row.location_label,
     timeZone: row.time_zone,
     dailyRateCents: row.daily_rate_cents,

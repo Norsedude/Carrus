@@ -19,10 +19,14 @@ export const AVG_MPH = 50;
 const EV = /\b(tesla|electric|ev\d?|ioniq|lightning|bolt|leaf|mach-e|polestar|rivian|lucid|id\.4|kona electric|niro ev)\b/i;
 
 /** Typical efficiency by vehicle type; electric cars are detected from make/model/transmission. */
-export function efficiencyFor(v: { make: string; model: string; vehicleType: string; transmission?: string }): Efficiency {
-  if (EV.test(`${v.make} ${v.model} ${v.transmission ?? ""}`)) return { kind: "ev", kwhPer100mi: v.vehicleType === "SUV" || v.vehicleType === "Truck" ? 38 : 28 };
+export function efficiencyFor(v: { make: string; model: string; vehicleType: string; transmission?: string; fuelType?: string }): Efficiency {
+  const evKwh = v.vehicleType === "SUV" || v.vehicleType === "Truck" ? 38 : 28;
+  if (v.fuelType === "electric") return { kind: "ev", kwhPer100mi: evKwh };
+  if (v.fuelType !== "gas" && v.fuelType !== "hybrid" && EV.test(`${v.make} ${v.model} ${v.transmission ?? ""}`)) return { kind: "ev", kwhPer100mi: evKwh };
   const mpg: Record<string, number> = { Sedan: 32, SUV: 26, Minivan: 24, Van: 18, Truck: 20, Sports: 22, Luxury: 25 };
-  return { kind: "gas", mpg: mpg[v.vehicleType] ?? 26 };
+  const base = mpg[v.vehicleType] ?? 26;
+  // Hybrids typically get about 40% more miles per gallon.
+  return { kind: "gas", mpg: v.fuelType === "hybrid" ? Math.round(base * 1.4) : base };
 }
 
 export type Leg = { from: string; to: string; miles: number; hours: number };

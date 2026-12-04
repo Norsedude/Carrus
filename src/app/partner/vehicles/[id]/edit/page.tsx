@@ -100,6 +100,7 @@ export default async function EditVehiclePage({ params, searchParams }: { params
             vehicleType: v.vehicle_type,
             seats: String(v.seats),
             transmission: v.transmission,
+            fuelType: v.fuel_type,
             description: v.description,
             pickupInstructions: v.pickup_instructions ?? "",
             locationId: location?.id ?? "",

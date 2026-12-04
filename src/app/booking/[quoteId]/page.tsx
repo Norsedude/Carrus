@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { FuelTypeArt, fuelOf } from "@/components/fuel";
+import { BookingDates } from "@/components/booking-dates";
 import { PriceBreakdownView } from "@/components/price";
 import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, btnPrimary, btnSecondary, cardCls } from "@/components/ui";
@@ -27,8 +29,9 @@ const BLOCKED: Record<Exclude<QuoteStatus, "ok">, { title: string; body: string 
 };
 
 /** Preconfirmation. Loading this page never creates a booking or a hold. */
-export default async function BookingReviewPage({ params }: { params: Promise<{ quoteId: string }> }) {
+export default async function BookingReviewPage({ params, searchParams }: { params: Promise<{ quoteId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { quoteId } = await params;
+  const cal = (await searchParams).cal;
   const user = await getSessionUser();
   const view = await getQuoteView(createAdminClient(), quoteId, user?.id ?? null);
   if (!view) notFound();
@@ -55,13 +58,24 @@ export default async function BookingReviewPage({ params }: { params: Promise<{ 
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className={`${cardCls} p-5`}>
-          <TripSummary vehicle={v} pickupAt={quote.pickupAt} returnAt={quote.returnAt} />
+        <div className="min-w-0 space-y-6">
+          <div className={`${cardCls} p-5`}>
+            <TripSummary vehicle={v} pickupAt={quote.pickupAt} returnAt={quote.returnAt} />
+          </div>
+          <BookingDates
+            vehicle={{ vehicleId: quote.vehicleId, timeZone: v.timeZone, locationLabel: v.locationLabel }}
+            pickupAt={new Date(quote.pickupAt)}
+            returnAt={new Date(quote.returnAt)}
+            step="review"
+            path={`/booking/${quote.id}`}
+            cal={Array.isArray(cal) ? cal[0] : cal}
+          />
         </div>
         <aside className={`${cardCls} h-fit space-y-4 p-5`}>
           <PriceBreakdownView price={quote.breakdown} />
           {status === "ok" && (
             <>
+              <FuelTypeArt fuel={fuelOf(v.fuelType)} />
               {v.bookingMode === "request" && (
                 <Notice tone="info" title="Host approval required">
                   The host has 24 hours to accept. Your demo card is charged at checkout and refunded automatically if they decline or do not answer.

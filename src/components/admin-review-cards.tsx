@@ -1,5 +1,7 @@
 import { reviewListingAction, reviewPartnerAction } from "@/app/actions/partner";
 import { ListingThumb, ReviewForm } from "@/components/admin-ui";
+import { FuelBadge, fuelOf } from "@/components/fuel";
+import { FUEL_LABELS } from "@/lib/fuel";
 import { Badge, cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -24,6 +26,7 @@ export type PendingListing = {
   vehicle_type: string;
   seats: number;
   transmission: string;
+  fuel_type: string;
   daily_rate_cents: number;
   location_label: string;
   description: string;
@@ -69,9 +72,10 @@ export function ListingReviewCard({ v, back }: { v: PendingListing; back?: strin
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-base font-semibold text-gray-900">{name}</p>
           {partner && <Badge tone={partner.kind === "company" ? "blue" : "neutral"}>{partner.kind === "company" ? "Fleet" : "Individual host"}</Badge>}
+          <FuelBadge fuel={fuelOf(v.fuel_type)} />
         </div>
         <p className="mt-1">
-          {v.public_code} · {v.color || "Color not given"} · {v.vehicle_type} · {v.seats} seats · {v.transmission} · {formatCents(v.daily_rate_cents)} / day
+          {v.public_code} · {v.color || "Color not given"} · {v.vehicle_type} · {v.seats} seats · {v.transmission} · {FUEL_LABELS[fuelOf(v.fuel_type)]} · {formatCents(v.daily_rate_cents)} / day
           {v.booking_mode === "request" ? " · request to book" : ""}
         </p>
         <p>
@@ -86,4 +90,4 @@ export function ListingReviewCard({ v, back }: { v: PendingListing; back?: strin
 
 export const PENDING_PARTNER_COLUMNS = "id, display_name, kind, created_at, partner_applications (contact_email, contact_phone, fleet_size, notes)";
 export const PENDING_LISTING_COLUMNS =
-  "id, public_code, make, model, year, color, vehicle_type, seats, transmission, daily_rate_cents, location_label, description, booking_mode, created_at, partner:partners (display_name, kind), photos:vehicle_photos (storage_path, is_primary)";
+  "id, public_code, make, model, year, color, vehicle_type, seats, transmission, fuel_type, daily_rate_cents, location_label, description, booking_mode, created_at, partner:partners (display_name, kind), photos:vehicle_photos (storage_path, is_primary)";

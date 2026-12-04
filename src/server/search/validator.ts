@@ -1,3 +1,4 @@
+import { FUEL_TYPES, type FuelType } from "@/lib/fuel";
 import { ANY_RADIUS_MILES, DEFAULT_RADIUS_MILES, MAX_RADIUS_MILES } from "@/lib/radius";
 import { MAX_RENTAL_DAYS, billableDays, zonedLocalToUtc } from "@/lib/time";
 import { resolveLocation } from "@/server/search/location";
@@ -104,6 +105,10 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
   );
   if (vehicleTypes.length !== typeValues.length) errors.type = "Unknown vehicle type";
 
+  const fuelValues = many(raw.fuel);
+  const fuelTypes = fuelValues.filter((f): f is FuelType => (FUEL_TYPES as readonly string[]).includes(f));
+  if (fuelTypes.length !== fuelValues.length) errors.fuel = "Unknown fuel type";
+
   let minPassengers = 1;
   const seatsText = one(raw.seats);
   if (seatsText) {
@@ -160,6 +165,7 @@ export function validateSearch(raw: RawParams, now: Date): ValidationResult {
       model: one(raw.model) || undefined,
       year,
       vehicleTypes,
+      fuelTypes,
       minPassengers,
       maxDailyCents,
       maxTotalCents,

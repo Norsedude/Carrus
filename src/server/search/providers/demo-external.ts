@@ -1,3 +1,4 @@
+import { inferFuelType } from "@/lib/fuel";
 import type { ProviderAdapter } from "@/server/search/gateway";
 import { offsetByMiles } from "@/server/search/location";
 import type { VehicleListing } from "@/server/search/types";
@@ -41,6 +42,7 @@ export const demoExternalAdapter: ProviderAdapter = {
         vehicleType: d.type,
         seats: d.seats,
         transmission: "Automatic",
+        fuelType: inferFuelType({ make: d.make, model: d.model }),
         description: "Fictional listing used to test an external-source demo checkout. No vehicle is offered for rent.",
         locationLabel: "Near San José Mineta International Airport",
         coordinates: offsetByMiles(SJC, d.miles, d.bearing),

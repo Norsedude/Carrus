@@ -17,33 +17,7 @@ import { validateSearch } from "@/server/search/validator";
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function startExternalDemoAction(form: FormData) {
-  const providerKey = value(form, "providerKey");
-  const listingId = value(form, "listingId");
-  const location = value(form, "location");
-  const pickup = value(form, "pickup");
-  const ret = value(form, "return");
-  const radius = value(form, "radius");
-  const searchUrl = `/search?${new URLSearchParams({ location, pickup, return: ret, ...(radius ? { radius } : {}) })}`;
-  const user = await getSessionUser();
-  // Guests skip sign-in: the guest checkout page asks only for an email.
-  if (!user) redirect(`/external/checkout/new?${new URLSearchParams({ providerKey, listingId, location, pickup, return: ret, radius })}`);
-  await ensureLocation(location);
-  const validated = validateSearch({ location, pickup, return: ret, radius }, getNow());
-  if (!validated.ok) redirect(searchUrl);
-  const criteria = validated.criteria;
-  let orderId: string | null;
-  try {
-    orderId = await createExternalDemoOrder(createAdminClient(), {
-      userId: user.id, providerKey, listingId,
-      query: { pickupAt: criteria.pickupAt, returnAt: criteria.returnAt, coordinates: criteria.coordinates, radiusMiles: criteria.radiusMiles, timeZone: criteria.timeZone },
-    });
-  } catch {
-    redirect(`${searchUrl}&external=unavailable`);
-  }
-  if (!orderId) redirect(searchUrl);
-  redirect(`/external/checkout/${orderId}`);
-}
+// Checkout starts at /external/checkout/new (a plain link from every result card).
 
 export type ExternalDemoState = {
   message?: string;

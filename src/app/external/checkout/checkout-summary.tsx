@@ -1,5 +1,6 @@
 import { CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 import { VehicleImage } from "@/components/brand";
+import { FuelTypeArt, fuelOf } from "@/components/fuel";
 import { PhotoCredit } from "@/components/photo-credit";
 import { cardCls } from "@/components/ui";
 import { formatCents } from "@/lib/money";
@@ -25,6 +26,7 @@ export function CheckoutSummary({ listing, pickupAt, returnAt, ownFleet, sourceU
           <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span>{listing.locationLabel}<span className="block text-gray-500">Pickup and return</span></span></li>
           {ownFleet && <li className="flex gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />Rented from Carrus Fleet · free cancellation until 24 hours before pickup</li>}
         </ul>
+        <FuelTypeArt fuel={fuelOf(listing.fuelType)} />
         <dl className="space-y-1.5 border-t hairline pt-3 text-sm">
           {listing.price.lines.map((line) => (
             <div key={line.code} className="flex justify-between gap-3 text-gray-700"><dt>{lineLabel(line.label)}</dt><dd className="tabular-nums">{formatCents(line.cents)}</dd></div>

@@ -1,3 +1,4 @@
+import { FUEL_LABELS } from "@/lib/fuel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -92,6 +93,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const applied: string[] = [];
   if (criteria.vehicleTypes.length) applied.push(criteria.vehicleTypes.join(", "));
+  if (criteria.fuelTypes.length) applied.push(criteria.fuelTypes.map((f) => FUEL_LABELS[f]).join(", "));
   if (criteria.maxDailyCents !== undefined) applied.push(`Up to $${criteria.maxDailyCents / 100}/day`);
   if (criteria.minPassengers > 1) applied.push(`${criteria.minPassengers}+ seats`);
   if (criteria.maxTotalCents !== undefined) applied.push(`Trip total up to $${criteria.maxTotalCents / 100}`);
@@ -102,6 +104,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const days = result.listings[0]?.price.billableDays;
   const activeCount =
     criteria.vehicleTypes.length +
+    criteria.fuelTypes.length +
     [criteria.maxDailyCents, criteria.maxTotalCents, criteria.make, criteria.model, criteria.year].filter((v) => v !== undefined && v !== "").length +
     (criteria.minPassengers > 1 ? 1 : 0) +
     (criteria.radiusMiles !== DEFAULT_RADIUS_MILES ? 1 : 0);
@@ -134,6 +137,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             base={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, ret: criteria.returnLocal }}
             values={{
               types: criteria.vehicleTypes,
+              fuels: criteria.fuelTypes,
               maxDaily: criteria.maxDailyCents !== undefined ? criteria.maxDailyCents / 100 : null,
               seats: criteria.minPassengers,
               radius: criteria.radiusMiles,

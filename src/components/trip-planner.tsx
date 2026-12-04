@@ -69,7 +69,7 @@ export function TripPlanner({
 }: {
   storageKey: string;
   start: Place;
-  vehicle: { make: string; model: string; vehicleType: string; transmission?: string };
+  vehicle: { make: string; model: string; vehicleType: string; transmission?: string; fuelType?: string };
   days: number;
   rentalTotalCents: number;
   rates: Rates;

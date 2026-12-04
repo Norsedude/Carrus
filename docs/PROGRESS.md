@@ -3,6 +3,25 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
+## Status as of 2026-12-02
+
+### Booking dates, fuel type and result cards (2026-12-02, branch `feature/booking-dates-fuel-type`)
+
+Migration `20261205000001_vehicle_fuel_type.sql`.
+
+- **Pick dates on the calendar:** on a car's page, tap a pickup day then a return day; the page reloads with those dates (keeping the times of day), re-prices and re-checks availability. Ranges that cross booked or unoffered days, or longer than 30 days, are refused with a message; a pickup earlier today than possible moves to the next full hour. Arrows page through months (`?cal=YYYY-MM`, up to a year ahead). The date fields beside it follow along.
+- **Calendar on checkout (Carrus Fleet and other external sources):** a "Trip dates" calendar (every future day open) on `/external/checkout/new` and on a signed-in order page. New dates re-quote through `/external/checkout/new` (a fresh order when signed in); month paging on an order page stays on that order. An expired order offers "Get a fresh price for these dates" instead of a dead end, and "Back to search" returns to the same search.
+- **Calendar on review and checkout (Carrus cars):** `/booking/<quote>` and `/checkout/<quote>` show a "Trip dates" calendar with the car's real availability (shared loader `server/vehicles/availability.ts`). New days go through `/booking/new` (a page, so client navigation follows its redirect), which prices a fresh quote for the same car (no booking, no hold) and returns to the same step; problems land on the listing page with its notices. The checkout form is keyed by quote so a new quote gets its own payment idempotency key.
+- **Admin fuel type:** the pending-listing review card and the listings table show each car's fuel type, and the listings page has a fuel filter with counts (`?fuel=electric`). Admin demo review data sets fuel types too.
+- **Carrus Fleet browser tests:** `tests/e2e/carrus-fleet.spec.ts` runs only against a server started with `PUBLIC_DEMO_LISTINGS=true` (`PUBLIC_DEMO_E2E=1 npx playwright test tests/e2e/carrus-fleet.spec.ts`); covers card to checkout, calendar date changes (guest and signed in), booking, and the old demo page redirect.
+- **Fuel type (gas, hybrid, electric):** new `vehicles.fuel_type` column (default gas; existing rows inferred from make, model and transmission). Hosts pick it as picture tiles in the listing editor (shown in the live preview). Renters see a badge on result cards, the listing header, "At a glance", trip summaries and compare, and an illustrated fuel-type card before booking (listing sidebar, review page, external checkout). Search has a "Fuel type" filter (`?fuel=electric&fuel=hybrid`). Demo and partner-feed listings infer it (feeds may send `fuelType`). The trip planner uses it (EV charging; hybrids about 40% more mpg).
+- **Result cards:** one "Reserve" button on every result. The whole card is a link to the same place: a Carrus car's page, or straight to checkout for Carrus Fleet, demo and partner-feed offers (`/external/checkout/new`, which now starts the order directly for signed-in users). Compare uses the same links and labels. Carrus Fleet cars no longer have a separate demo listing page (`/demo-source/PUB-*` redirects to checkout or a search for that model) and are not labeled "Demo"; the fictional `demo-external` source still is.
+- **Required fields:** a red asterisk marks required fields (shared `Field`, selects, search bar, checkout, sign-up, listing editor, fleet application, support), with a "Fields marked * are required" note.
+- **Fixes:** compare labeled Carrus Fleet cars "Demo" and named their provider "Carrus demo listings (open data)", and its tray still said "View details"; re-quoting an "any distance" order sent radius 12500, which fails validation (now `radiusParam`); the milestone-b browser test hit ambiguous "Upload" and "Cover photo" matches after the documents section was added.
+- **Deploy:** the `fuel_type` migration must be live on the hosted database when this code deploys (vehicle pages and search select the column). With the Supabase GitHub integration it applies on merge to `main`; confirm in Supabase that `20261205000001_vehicle_fuel_type` ran, or run that file in the SQL editor. No Vercel changes are needed.
+
+Last full check run (2026-12-03): lint, typecheck, production build, 167 unit, 86 integration, 39 browser tests (normal mode) and 3 Carrus Fleet browser tests (demo mode), all passed.
+
 ## Status as of 2026-11-30
 
 ### Admin oversight and partner tools (2026-11-30)

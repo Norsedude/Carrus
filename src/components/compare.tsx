@@ -468,7 +468,7 @@ function CompareSheet({ state, onClose, onRemove }: { state: CompareState; onClo
                   <td key={id} className="space-y-2 p-3 align-top">
                     {item && (
                       <a href={item.href} className={`${btnPrimary} w-full`} target={item.external ? "_blank" : undefined} rel={item.external ? "noopener noreferrer" : undefined}>
-                        {item.fromLink ? "Open link" : item.external ? "View listing" : "View details"} <ArrowUpRight className="size-4" aria-hidden />
+                        {item.fromLink ? "Open link" : item.external ? "View listing" : "Reserve"} <ArrowUpRight className="size-4" aria-hidden />
                       </a>
                     )}
                     <button type="button" onClick={() => onRemove(id)} className={`${btnSecondary} w-full`}>

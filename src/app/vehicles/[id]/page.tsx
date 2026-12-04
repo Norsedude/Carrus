@@ -8,6 +8,8 @@ import { TripPlanner } from "@/components/trip-planner";
 import { RATES_AS_OF, nearestMetro } from "@/lib/regional-rates";
 import { VehicleImage } from "@/components/brand";
 import { CompareToggle } from "@/components/compare";
+import { FuelBadge, FuelIcon, FuelTypeArt, fuelOf } from "@/components/fuel";
+import { FUEL_LABELS } from "@/lib/fuel";
 import { ShareButton } from "@/components/share-button";
 import { getSessionUser } from "@/lib/auth/session";
 import { CANCELLATION_TEXT, PriceBreakdownView } from "@/components/price";
@@ -16,8 +18,9 @@ import { vehicleName } from "@/components/vehicle-card";
 import { getNow } from "@/lib/clock";
 import { formatCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTime, utcToZonedLocal } from "@/lib/time";
-import { buildCalendar } from "@/server/vehicles/calendar";
+import { MAX_RENTAL_DAYS, formatDateTime, timeOfDay, utcToZonedLocal } from "@/lib/time";
+import { loadVehicleCalendar } from "@/server/vehicles/availability";
+import { calendarWindow } from "@/server/vehicles/calendar";
 import { ensureLocation } from "@/server/search/geocode";
 import { distanceMiles, resolveLocation } from "@/server/search/location";
 import { validateDates, type RawParams } from "@/server/search/validator";
@@ -51,20 +54,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const photo = primaryPhoto(row);
   const gallery = [...(row.photos ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.position - b.position).map((p) => p.storage_path);
   const isRequest = row.booking_mode === "request";
-  const calendarFrom = dates?.ok ? dates.pickupAt : getNow();
-  const calendarTo = new Date(calendarFrom.getTime() + 70 * 86_400_000);
-  const [{ data: windowRows }, { data: busyRows }] = await Promise.all([
-    db.from("availability_windows").select("start_at, end_at").eq("vehicle_id", row.id),
-    db.rpc("vehicle_busy_periods", { _vehicle: row.id, _from: new Date(calendarFrom.getTime() - 40 * 86_400_000).toISOString(), _to: calendarTo.toISOString() }),
-  ]);
-  const months = buildCalendar({
-    from: calendarFrom,
-    months: 2,
-    timeZone: row.time_zone,
-    now: getNow(),
-    windows: (windowRows ?? []).map((w) => ({ start: new Date(w.start_at), end: new Date(w.end_at) })),
-    busy: ((busyRows ?? []) as { start_at: string; end_at: string }[]).map((b) => ({ start: new Date(b.start_at), end: new Date(b.end_at) })),
-  });
+  // The calendar starts at the trip's month, or a month the renter paged to (?cal=YYYY-MM, up to a year ahead).
+  const calendar = calendarWindow({ timeZone: row.time_zone, now: getNow(), tripStart: dates?.ok ? dates.pickupAt : null, cal: one(raw.cal) });
+  const fuel = fuelOf(row.fuel_type);
+  const months = await loadVehicleCalendar(db, { vehicleId: row.id, timeZone: row.time_zone, from: calendar.from, now: getNow() });
   const tripDays = dates?.ok
     ? { from: utcToZonedLocal(dates.pickupAt, row.time_zone).slice(0, 10), to: utcToZonedLocal(new Date(dates.returnAt.getTime() - 1), row.time_zone).slice(0, 10) }
     : undefined;
@@ -74,6 +67,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     { icon: Users, label: `${row.seats} seats` },
     { icon: Tag, label: row.vehicle_type },
     { icon: Cog, label: row.transmission },
+    { icon: null, label: FUEL_LABELS[fuel] },
     { icon: Palette, label: row.color || "Color not listed" },
   ];
 
@@ -100,6 +94,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         </span>
         {verified && isPublic && <Badge tone="green">Verified listing</Badge>}
         <Badge tone="blue">Exact vehicle</Badge>
+        <FuelBadge fuel={fuel} />
         {isRequest && <Badge tone="amber">Host approval required</Badge>}
         {!isPublic && <Badge tone="amber">Not public: {row.lifecycle_status.replace("_", " ")}</Badge>}
         <span>Listing {row.public_code}</span>
@@ -140,10 +135,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
           <section aria-labelledby="glance-heading">
             <h2 id="glance-heading" className="text-2xl text-gray-900">At a glance</h2>
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               {glance.map(({ icon: Icon, label }) => (
                 <li key={label} className={`${cardCls} p-4`}>
-                  <Icon className="size-5 text-accent" aria-hidden />
+                  {Icon ? <Icon className="size-5 text-accent" aria-hidden /> : <FuelIcon fuel={fuel} className="size-5 text-accent" />}
                   <p className="mt-2 font-semibold text-gray-900">{label}</p>
                 </li>
               ))}
@@ -172,9 +167,22 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             </section>
           )}
 
-          <section className={`${cardCls} p-6`} aria-labelledby="calendar-heading">
+          <section id="calendar" className={`${cardCls} scroll-mt-24 p-6`} aria-labelledby="calendar-heading">
             <h2 id="calendar-heading" className="mb-4 text-2xl text-gray-900">Availability</h2>
-            <AvailabilityCalendar months={months} selected={tripDays} />
+            <AvailabilityCalendar
+              months={months}
+              selected={tripDays}
+              picker={isOwner || !isPublic ? undefined : {
+                path: `/vehicles/${row.id}`,
+                keep: locationText ? { location: locationText } : {},
+                pickupTime: timeOfDay(pickup),
+                returnTime: timeOfDay(ret),
+                prevMonth: calendar.prevMonth,
+                nextMonth: calendar.nextMonth,
+                earliest: calendar.earliest,
+                maxDays: MAX_RENTAL_DAYS,
+              }}
+            />
           </section>
 
           {listing && (
@@ -184,7 +192,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <TripPlanner
                 storageKey={`vehicle-${row.id}`}
                 start={{ label: row.location_label, lat: row.latitude, lng: row.longitude }}
-                vehicle={{ make: row.make, model: row.model, vehicleType: row.vehicle_type, transmission: row.transmission }}
+                vehicle={{ make: row.make, model: row.model, vehicleType: row.vehicle_type, transmission: row.transmission, fuelType: fuel }}
                 days={listing.price.billableDays}
                 rentalTotalCents={listing.price.totalCents}
                 rates={(() => {
@@ -238,16 +246,19 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             </div>
           )}
 
-          <form action={`/vehicles/${row.id}`} method="get" noValidate className="space-y-3">
+          {/* Keyed by the dates so picking days on the calendar refreshes these fields. */}
+          <form key={`${pickup}|${ret}`} action={`/vehicles/${row.id}`} method="get" noValidate className="space-y-3">
             <h2 className="text-xl text-gray-900">Your trip</h2>
+            <p className="text-sm text-gray-600">Enter dates here, or <a href="#calendar" className="font-medium text-gray-900 underline underline-offset-4">pick them on the calendar</a>.</p>
             <input type="hidden" name="location" value={locationText} />
-            <Field label="Pickup date and time" name="pickup" type="datetime-local" defaultValue={pickup} error={dates && !dates.ok ? dates.fieldErrors.pickup : undefined} />
-            <Field label="Return date and time" name="return" type="datetime-local" defaultValue={ret} error={dates && !dates.ok ? dates.fieldErrors.return : undefined} />
+            <Field label="Pickup date and time" name="pickup" type="datetime-local" required defaultValue={pickup} error={dates && !dates.ok ? dates.fieldErrors.pickup : undefined} />
+            <Field label="Return date and time" name="return" type="datetime-local" required defaultValue={ret} error={dates && !dates.ok ? dates.fieldErrors.return : undefined} />
             <button type="submit" className={`${btnSecondary} w-full`}>{listing ? "Update dates" : "Check price and availability"}</button>
           </form>
 
           {listing && dates?.ok && (
             <div className="space-y-3 border-t border-gray-200 pt-5">
+              <FuelTypeArt fuel={fuel} />
               {available ? (
                 isPublic ? (
                   <form action={startBookingAction} className="space-y-3">

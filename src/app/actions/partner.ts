@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { zonedLocalToUtc } from "@/lib/time";
 import { KNOWN_LOCATIONS } from "@/server/search/location";
 import { VEHICLE_TYPES } from "@/server/search/types";
+import { isFuelType } from "@/lib/fuel";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -81,7 +82,7 @@ export async function saveVehicleAction(_prev: VehicleFormState, form: FormData)
   const vehicleId = text(form, "vehicleId");
   const intent = (INTENTS as readonly string[]).includes(text(form, "intent")) ? (text(form, "intent") as Intent) : "draft";
   const values: Record<string, string> = {};
-  for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "description", "pickupInstructions", "locationId", "dailyRate", "bookingMode"]) {
+  for (const key of ["make", "model", "year", "color", "vehicleType", "seats", "transmission", "fuelType", "description", "pickupInstructions", "locationId", "dailyRate", "bookingMode"]) {
     values[key] = text(form, key);
   }
   // Availability: one or more windows ("availableFrom"/"availableUntil" pairs).
@@ -98,6 +99,7 @@ export async function saveVehicleAction(_prev: VehicleFormState, form: FormData)
   const year = /^\d{4}$/.test(values.year) ? Number(values.year) : NaN;
   if (!(year >= 1980 && year <= 2100)) fieldErrors.year = "Enter a four-digit model year";
   if (!(VEHICLE_TYPES as readonly string[]).includes(values.vehicleType)) fieldErrors.vehicleType = "Choose a vehicle type";
+  if (!isFuelType(values.fuelType)) fieldErrors.fuelType = "Choose gas, hybrid or electric";
   const seats = /^\d{1,2}$/.test(values.seats) ? Number(values.seats) : NaN;
   if (!(seats >= 1 && seats <= 15)) fieldErrors.seats = "Enter a whole number from 1 to 15";
   const location = KNOWN_LOCATIONS.find((l) => l.id === values.locationId);
@@ -133,6 +135,7 @@ export async function saveVehicleAction(_prev: VehicleFormState, form: FormData)
     vehicle_type: values.vehicleType,
     seats,
     transmission: values.transmission === "Manual" ? "Manual" : "Automatic",
+    fuel_type: isFuelType(values.fuelType) ? values.fuelType : "gas",
     description: values.description,
     pickup_instructions: values.pickupInstructions.slice(0, 1000) || null,
     location_label: location.label,

@@ -1,4 +1,5 @@
 import "server-only";
+import { inferFuelType } from "@/lib/fuel";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -265,7 +266,7 @@ async function insertVehicle(
   const v = await must(db.from("vehicles").insert({
     public_code: code(), partner_id: partnerId, provider_id: providerId, pricing_policy_id: policyId,
     make: car.make, model: car.model, year: car.year, color: car.color, vehicle_type: car.type, seats: car.seats,
-    transmission: "Automatic", time_zone: TZ, daily_rate_cents: car.daily * 100, booking_mode: "instant",
+    transmission: "Automatic", fuel_type: inferFuelType(car), time_zone: TZ, daily_rate_cents: car.daily * 100, booking_mode: "instant",
     description: photo.credit ? `${base} ${creditLine(photo.credit)}` : base,
     location_label: place.label, latitude: place.lat + offset * 0.003, longitude: place.lng + offset * 0.004,
     lifecycle_status: status, approved_at: status === "archived" ? createdAt.toISOString() : null, created_at: createdAt.toISOString(),

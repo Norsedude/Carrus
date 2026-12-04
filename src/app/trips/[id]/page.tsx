@@ -138,7 +138,7 @@ export default async function TripPage({
               <TripPlanner
                 storageKey={b.id}
                 start={start}
-                vehicle={{ make: v.make, model: v.model, vehicleType: v.vehicleType, transmission: v.transmission }}
+                vehicle={{ make: v.make, model: v.model, vehicleType: v.vehicleType, transmission: v.transmission, fuelType: v.fuelType }}
                 days={price.billableDays}
                 rentalTotalCents={b.total_cents}
                 rates={{ metro: metro.name, gas: metro.gas, homeKwh: metro.homeKwh, fastKwh: metro.fastKwh, asOf: RATES_AS_OF }}

@@ -25,6 +25,7 @@ function listing(name: string, type: VehicleType, seats: number, daily: number, 
     id: `carrus:${name}`, providerKey: "carrus", providerName: "Carrus Rental Partners", providerListingId: name,
     isMockSource: false, bookingCapability: "native_booking", exactMatch: true, publicCode: name,
     make, model: model.join(" "), year: Number(year), color: "", vehicleType: type, seats, transmission: "Automatic",
+    fuelType: model.join(" ") === "Sienna" ? "hybrid" : make === "Chevrolet" ? "electric" : "gas",
     description: "", locationLabel: "San Jose, CA", coordinates: offsetByMiles(SAN_JOSE, miles, 45), timeZone: TZ,
     distanceMiles: null, photoUrl: null, dailyRateCents: daily * 100, pricingPolicyId: "p2", partner: null, bookingMode: "instant",
     cancellationPolicy: "free_24h",
@@ -186,5 +187,22 @@ describe("RentalProviderGateway", () => {
     expect(res.resultCount).toBe(3);
     expect(res.listings.map((l) => l.price.totalCents)).toEqual([33440, 35640, 37400]);
     expect(res.unavailableSources).toHaveLength(1);
+  });
+});
+
+describe("Fuel type filter", () => {
+  it("keeps every fuel type when none is chosen", () => {
+    expect(search()).toHaveLength(SANJAY.length);
+  });
+  it("filters to electric, hybrid or gas, and combines choices", () => {
+    expect(search({ fuel: "electric" })).toEqual(["Equinox"]);
+    expect(search({ fuel: "hybrid" })).toEqual(["Sienna"]);
+    expect(search({ fuel: ["electric", "hybrid"] })).toEqual(["Equinox", "Sienna"]);
+    expect(search({ fuel: "gas" })).not.toContain("Sienna");
+  });
+  it("rejects an unknown fuel type", () => {
+    const v = validateSearch({ ...base, fuel: "diesel" }, NOW);
+    expect(v.ok).toBe(false);
+    if (!v.ok) expect(v.fieldErrors.fuel).toBe("Unknown fuel type");
   });
 });

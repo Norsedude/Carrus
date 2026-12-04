@@ -8,17 +8,26 @@ const segment =
   "group/seg flex min-w-0 flex-1 cursor-text items-center gap-3 rounded-xl px-4 py-3 hover:bg-gray-50 focus-within:bg-gray-50 focus-within:outline-2 focus-within:outline-accent/40";
 const input = "block w-full min-w-0 bg-transparent text-[1rem] text-gray-900 placeholder:text-gray-500 focus:outline-none [color-scheme:inherit]";
 
+/**
+ * One part of the search bar. The <label> covers the whole segment (a click
+ * anywhere focuses the field) and holds only the field's name; the visible
+ * caption with its required asterisk is drawn separately so the name stays
+ * exactly "Where", "Pickup" or "Return".
+ */
 function Segment({ id, label, icon, invalid, children }: { id: string; label: string; icon: ReactNode; invalid: boolean; children: ReactNode }) {
   return (
-    <label htmlFor={id} className={`${segment} ${invalid ? "bg-red-50" : ""}`}>
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full border border-gray-300 text-gray-700 transition-colors group-focus-within/seg:border-gray-900 group-focus-within/seg:text-gray-900">
+    <div className={`${segment} relative ${invalid ? "bg-red-50" : ""}`}>
+      <label htmlFor={id} className="absolute inset-0 cursor-text rounded-xl">
+        <span className="sr-only">{label}</span>
+      </label>
+      <span aria-hidden className="pointer-events-none flex size-9 shrink-0 items-center justify-center rounded-full border border-gray-300 text-gray-700 transition-colors group-focus-within/seg:border-gray-900 group-focus-within/seg:text-gray-900">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-gray-500">{label}</span>
-        {children}
+        <span aria-hidden className="pointer-events-none block text-xs font-medium text-gray-500">{label}<span className="ml-0.5 font-semibold text-red-600">*</span></span>
+        <span className="relative z-10 block">{children}</span>
       </span>
-    </label>
+    </div>
   );
 }
 
@@ -47,6 +56,7 @@ export function SearchForm({
           <input
             id="sf-location"
             name="location"
+            required
             defaultValue={defaults.location}
             list="known-locations"
             placeholder="City, airport or campus"
@@ -66,6 +76,7 @@ export function SearchForm({
           <input
             id="sf-pickup"
             name="pickup"
+            required
             type="datetime-local"
             defaultValue={defaults.pickup}
             aria-invalid={errors.pickup ? true : undefined}
@@ -78,6 +89,7 @@ export function SearchForm({
           <input
             id="sf-return"
             name="return"
+            required
             type="datetime-local"
             defaultValue={defaults.return}
             aria-invalid={errors.return ? true : undefined}

@@ -1,3 +1,4 @@
+import { isFuelType } from "@/lib/fuel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { calculatePrice, type PolicyFormula, type PricingPolicy } from "@/server/pricing/pricing";
@@ -6,7 +7,7 @@ import type { VehicleListing, VehicleType } from "@/server/search/types";
 export type Db = SupabaseClient<Database>;
 
 const VEHICLE_SELECT = `
-  id, public_code, make, model, year, color, vehicle_type, seats, transmission,
+  id, public_code, make, model, year, color, vehicle_type, seats, transmission, fuel_type,
   description, location_label, latitude, longitude, time_zone, daily_rate_cents,
   booking_mode, cancellation_policy, lifecycle_status, updated_at, partner_id,
   partner:partners!inner (id, display_name, kind, verification_status),
@@ -25,6 +26,7 @@ export type VehicleRow = {
   vehicle_type: string;
   seats: number;
   transmission: string;
+  fuel_type: string;
   description: string;
   location_label: string;
   latitude: number;
@@ -70,6 +72,7 @@ export function toListing(row: VehicleRow, pickupAt: Date, returnAt: Date): Vehi
     vehicleType: row.vehicle_type as VehicleType,
     seats: row.seats,
     transmission: row.transmission,
+    fuelType: isFuelType(row.fuel_type) ? row.fuel_type : "gas",
     description: row.description,
     locationLabel: row.location_label,
     coordinates: { lat: row.latitude, lng: row.longitude },
