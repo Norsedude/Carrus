@@ -1,7 +1,10 @@
 import Form from "next/form";
-import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
-import { KNOWN_LOCATIONS } from "@/server/search/location";
+import { SearchDateFields } from "@/components/search-date-fields";
+import { getNow } from "@/lib/clock";
+import { utcToZonedLocal } from "@/lib/time";
+import { KNOWN_LOCATIONS, resolveLocation } from "@/server/search/location";
 import type { FieldErrors } from "@/server/search/validator";
 
 const segment =
@@ -12,7 +15,7 @@ const input = "block w-full min-w-0 bg-transparent text-[1rem] text-gray-900 pla
  * One part of the search bar. The <label> covers the whole segment (a click
  * anywhere focuses the field) and holds only the field's name; the visible
  * caption with its required asterisk is drawn separately so the name stays
- * exactly "Where", "Pickup" or "Return".
+ * exactly "Where".
  */
 function Segment({ id, label, icon, invalid, children }: { id: string; label: string; icon: ReactNode; invalid: boolean; children: ReactNode }) {
   return (
@@ -46,6 +49,8 @@ export function SearchForm({
   hidden?: Record<string, string | string[]>;
 }) {
   const messages = (["location", "pickup", "return"] as const).filter((k) => errors[k]);
+  const zone = resolveLocation(defaults.location ?? "")?.timeZone ?? "America/Los_Angeles";
+  const today = utcToZonedLocal(getNow(), zone).slice(0, 10);
   return (
     <Form action="/search" noValidate>
       {Object.entries(hidden).flatMap(([name, value]) =>
@@ -72,31 +77,13 @@ export function SearchForm({
           </datalist>
         </Segment>
         <span aria-hidden className="hidden h-10 w-px bg-gray-200 lg:block" />
-        <Segment id="sf-pickup" label="Pickup" icon={<CalendarDays className="size-4" />} invalid={Boolean(errors.pickup)}>
-          <input
-            id="sf-pickup"
-            name="pickup"
-            required
-            type="datetime-local"
-            defaultValue={defaults.pickup}
-            aria-invalid={errors.pickup ? true : undefined}
-            aria-describedby={errors.pickup ? "sf-pickup-error" : undefined}
-            className={input}
-          />
-        </Segment>
-        <span aria-hidden className="hidden h-10 w-px bg-gray-200 lg:block" />
-        <Segment id="sf-return" label="Return" icon={<CalendarDays className="size-4" />} invalid={Boolean(errors.return)}>
-          <input
-            id="sf-return"
-            name="return"
-            required
-            type="datetime-local"
-            defaultValue={defaults.return}
-            aria-invalid={errors.return ? true : undefined}
-            aria-describedby={errors.return ? "sf-return-error" : undefined}
-            className={input}
-          />
-        </Segment>
+        <SearchDateFields
+          key={`${defaults.pickup ?? ""}/${defaults.return ?? ""}/${today}`}
+          pickup={defaults.pickup}
+          returnDate={defaults.return}
+          today={today}
+          invalid={{ pickup: Boolean(errors.pickup), return: Boolean(errors.return) }}
+        />
         <button
           type="submit"
           className="group inline-flex h-[3.4rem] shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-8 text-[1rem] font-medium text-brand-contrast transition-[background-color,transform] duration-300 hover:bg-brand-dark active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

@@ -5,6 +5,18 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Final Carrus release (2026-12-05)
+
+- User designated this as the final build. Release includes the shared search calendar, finalized README and course package, 32 refreshed interface images, gallery coverage notes, and capture scripts.
+- All documentation image links were checked, image contact-sheet inspection completed, and `git diff --check` passed. Full release checks and deployment evidence are tracked in [FINAL_RELEASE.md](FINAL_RELEASE.md).
+- No new migrations or configuration changes. Original course artifacts remain historical deliverables. Conditional pickup, return, dispute, external-provider, and recovery-session screenshots remain documented coverage gaps; local data was not reset to manufacture those states.
+
+### Search calendar final build (2026-12-05)
+
+- Home and results search share a two-step calendar. Pickup and return save together, with a next-day suggestion if the last return would be at or before pickup. Return displays pickup and shades the current draft trip across months.
+- The time control supports quarter-hour choices and exact minutes. Native date and time inputs keep search usable without JavaScript. Results preserve active filters when resubmitted, and server validation remains in effect.
+- The README, demo walkthrough, dark-mode screenshots, and submission guide reflect the final flow. See the [patch notes](../CHANGELOG.md) and [final test report](FINAL_TEST_REPORT.md). No database or environment changes.
+
 ### Final course project documentation (2026-12-05)
 
 - The README covers the final app, how to use it, local setup, architecture, and validation. The course index maps the syllabus deliverables to original artifacts and the final product package.
