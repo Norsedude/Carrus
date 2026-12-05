@@ -1,135 +1,133 @@
 # Carrus
 
-Latin for "cars." Carrus is a vehicle-rental locator platform that connects renters directly with rental partners based on location, budget, schedule, and vehicle fit — with transparent pricing and no hidden fees.
+**Find and reserve the car that fits your trip.** Carrus is a vehicle rental marketplace prototype with exact vehicle listings, side-by-side comparisons, and a price breakdown before checkout. After booking, Trips and Inbox keep paperwork, pickup, messages, and return details together.
 
-**Team:** Mateo Ortega, Sanjay Darshan Ramkumar, Ngoc Khanh Pham \
-**Course:** CMPE 131 — Software Engineering I, Fall 2026, SJSU
+**San Jose State University · CMPE 131 Software Engineering I · Fall 2026**
+Mateo Ortega · Sanjay Darshan Ramkumar · Ngoc Khanh Pham
 
-## Problem
+[Hosted preview](https://carrus-mks.vercel.app/) · [Run locally](#run-locally) · [Course deliverables](docs/course/README.md) · [Submission PDF](docs/course/carrus-repository-guide.pdf) · [Patch notes](CHANGELOG.md)
 
-People need temporary access to vehicles when they are traveling or when their personal transportation options are unavailable. Finding the perfect rental car that fits their location, budget, schedule, and style can often feel convoluted and complicated; comparison tools like Priceline and Kayak may solve for price, but not for hidden fees, vehicle mismatch, or booking transparency
+The hosted preview requires the shared site password before Carrus account sign-in. For independent evaluation, use the local setup below. Payments, external checkout, and generated Fleet pricing are simulated.
 
-## Docs
+![Carrus home page with the location and date search over a coastal Mustang photograph](docs/screenshots/home-desktop.png)
 
-- [Patch notes](CHANGELOG.md) - plain-language changes, release requirements, and fixes
+| Inbox dashboard | Booking conversation |
+| --- | --- |
+| [![Inbox overview with conversation list, required actions, and updates](docs/screenshots/inbox-desktop.png)](docs/screenshots/inbox-desktop.png) | [![Booking conversation with suggested replies, booking details, and tasks](docs/screenshots/conversation-desktop.png)](docs/screenshots/conversation-desktop.png) |
+| Review open tasks and recent conversations. | See the booking details, suggested replies, and next action. |
 
-- `docs/user-stories.md` — customer and partner user stories
-- `docs/PROGRESS.md` — what is built, what is mocked, what is next (start here to resume work)
-- `docs/DECISIONS.md` — decisions made and proposed defaults awaiting approval
-- `docs/OPEN_QUESTIONS.md` — questions for the team
-- `docs/TEST_MATRIX.md` — acceptance test IDs and their current status
-- `docs/DEPLOYMENT.md` — private hosted deployment and automatic updates from `main`
+Dark-mode screenshots from the final build running locally with fixture data. The hosted preview requires a site password.
 
-## Tech stack
+## Use Carrus
 
-- Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS 4)
-- Supabase: Auth, Postgres with row-level security, run **locally** in Docker through the Supabase CLI
-- Zod (validation), Vitest (unit and integration tests), Playwright (browser tests)
+1. **Find a car.** Enter a city or airport, pickup and return dates, and search. Narrow by distance, price, make, model, vehicle type, fuel, or seats. Select up to three vehicles to compare and open a listing to see the car, availability, and terms.
+2. **Reserve it.** Choose dates, review the complete quote, and check out as a guest or signed-in renter. Instant bookings and requests to book have different confirmation states. Use the local test cards below for demos.
+3. **Prepare for pickup.** Open **Trips** for the reservation details, directions, itinerary planner, and cancellation terms. Follow the checklist for the rental agreement, driver documents, and condition photos when those steps are available. Guests can return to bookings from the same browser.
+4. **Message your host.** Open **Inbox** or follow the booking's conversation link. Each Carrus partner reservation gets a thread, including before the first message. The dashboard shows open tasks and updates. A booking thread shows its own tasks, and any suggested first reply can be edited before sending. Current and past conversations remain accessible.
+5. **Complete the rental.** Partners manage availability, pricing, reservations, readiness, and return inspections from their dashboard. Renters can review assessed return charges and submit eligible disputes. Admins review partner and listing applications and resolve disputes.
 
-Local development uses Supabase in Docker. Hosted preview setup and release checks are documented in `docs/DEPLOYMENT.md`. Payments are simulated; no money moves.
+Use the header theme button to switch between light and dark. In **Account**, select System to follow your device, choose an accent, or manage your profile and saved searches.
 
-## Run it locally
+## Run locally
 
-Prerequisites: Git, Node.js 24 (20.19+ should work), and Docker Desktop running.
+Install Git, **Node.js 24** with npm, and Docker Desktop or a running Docker Engine. The first Supabase start downloads container images.
 
 ```bash
+git clone https://github.com/Norsedude/Carrus.git
+cd Carrus
 npm ci
-npm run db:start          # starts local Supabase in Docker; first run downloads images
-cp .env.example .env.local
-npx supabase status       # copy the Publishable and Secret keys into .env.local
-npm run seed:demo         # six photographed demo vehicles and test accounts
-npm run dev               # http://localhost:3000
+npm run db:start
 ```
 
-Use `http://localhost:3000` (not `127.0.0.1`) so sign-in cookies and emailed links line up.
-Never commit `.env.local`, and never overwrite an existing one without checking it first.
+Copy [`.env.example`](.env.example) to `.env.local` (`cp .env.example .env.local` on macOS/Linux, `Copy-Item .env.example .env.local` in PowerShell). Run `npx supabase status` and set these entries from the local stack:
 
-Local tools while Supabase is running:
+| Setting | Local value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | API URL, normally `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key, or anon key on older CLI versions |
+| `SUPABASE_SECRET_KEY` | Secret key, or service-role key on older CLI versions |
+| `APP_BASE_URL` | `http://localhost:3000` |
+| `APP_ENV` | `development` |
+| `TEST_DATABASE_ALLOWLIST` | `127.0.0.1,localhost` |
 
-- Database browser (Supabase Studio): http://127.0.0.1:54323
-- Caught emails, such as password-reset links (Mailpit): http://127.0.0.1:54324
+Keep the secret key server-side and `.env.local` out of Git. Keep the other sample defaults for the standard demo.
 
-### Fixture accounts (local only)
+```bash
+npm run seed:demo
+npm run dev
+```
 
-All use the password `Test#1234`, which is public demo data from the test plan and must never be used anywhere real.
+Open [localhost:3000](http://localhost:3000) so the application and Auth callback use the same origin. Search **San Jose, CA** using the suggested dates. Open [Supabase Studio](http://127.0.0.1:54323) for local data and [Mailpit](http://127.0.0.1:54324) for verification or reset emails.
 
-| Email | Role |
-|---|---|
-| `test.customer@carrus.test` | Customer (CUSTOMER-01) |
-| `test.customer2@carrus.test` | Customer (CUSTOMER-02) |
-| `test.partner@carrus.test` | Verified partner, owns the fixture vehicles (PARTNER-01) |
-| `test.partner2@carrus.test` | Verified partner with no vehicles (PARTNER-02) |
+| Local fixture account | Role |
+| --- | --- |
+| `test.customer@carrus.test` | Renter |
+| `test.customer2@carrus.test` | Second renter |
+| `test.partner@carrus.test` | Partner who owns fixture listings |
+| `test.partner2@carrus.test` | Partner without vehicles |
 | `test.admin@carrus.test` | Administrator |
 
-With the demo seed, search **San Jose, CA** with the default dates. With `npm run seed:mateo` (the test-plan fixtures), search **SJC**, pickup **Dec 10 2026 10:00**, return **Dec 13 2026 10:00**.
-Demo payment cards: `4242 4242 4242 4242` approves, `4000 0000 0000 0002` declines.
+Fixture password: `Test#1234`. Demo card `4242 4242 4242 4242` approves, and `4000 0000 0000 0002` declines. Use a future expiry and demo CVC. These credentials are for local evaluation.
 
-## Where data lives
+For loaded booking workflows, run `npm run seed:sanjay` and open Inbox or Trips as the fixture renter. Booking #1004 is active and #1008 is completed. `npm run seed:mateo` loads the written test plan inventory at SJC. Seed, reset, integration, and browser commands replace local test data. Use a disposable local database and run suites that reseed it one at a time.
 
-Local development gives each person a separate database on their computer, inside Docker. Hosted deployments use the Supabase project configured for that environment.
+## Architecture and integrations
 
-- **Accounts:** Supabase Auth stores the email and a hashed password. The app never handles passwords itself.
-- **Profiles and roles:** `profiles` and `user_roles` tables. Roles (customer, partner, admin) come only from `user_roles`.
-- **App data:** vehicles, photos, availability, quotes, bookings and payments are tables in the same local Postgres database, each protected by row-level security.
-- **Payments:** simulated. Only the demo card numbers are accepted and card details are never saved.
-- **Resetting:** data survives restarting Docker, but every seed command and the integration and browser tests wipe and reload it.
-
-## How to test
-
-### By hand
-
-For the new external demo checkout, follow [docs/PARTNER_FEEDS.md](docs/PARTNER_FEEDS.md#test-the-external-demo-checkout-locally). It uses fictional source listings and never makes a provider reservation.
-
-1. Start everything as described in "Run it locally" and open http://localhost:3000.
-2. Sign in as `test.customer@carrus.test`, search **San Jose, CA**, add up to three vehicles to Compare, pick one, and check out with `4242 4242 4242 4242` (any future expiry, any CVC). The booking appears under **Trips**.
-3. Try `4000 0000 0000 0002` to see a declined payment: no reservation is created.
-4. Sign in as `test.partner@carrus.test` to see the same booking under the partner dashboard, and to add or edit a listing.
-5. Sign in as `test.admin@carrus.test` to approve the new listing or a Join the Fleet application.
-6. Pickup condition check (TC-PC01 to TC-PC04): run `npm run seed:sanjay`. As `test.partner@carrus.test`, open reservation #1001 from the partner dashboard, click **Prepare vehicle**, tick both boxes and click **Confirm ready**. As `test.customer@carrus.test`, open **Trips**, then #1002, click **Start condition check**, choose the three values, add a JPG or PNG for each photo, tick the confirmation and click **Submit**.
-7. Return inspection and fees (TC-RA01 to TC-RA04): after `npm run seed:sanjay`, as `test.partner@carrus.test` open active reservation #1004 or #1005, click **Start return inspection**, choose the three values (for TC-RA02: None, 1/2, Dirty), add a photo for each category and click **Submit return inspection**. The reservation shows Completed with any fees; as `test.customer@carrus.test` the trip shows the same fees and both sets of photos.
-8. Disputes (TC-DS01 to TC-DS04): after `npm run seed:sanjay`, as `test.customer@carrus.test` open **Trips**, then #1008, click **Dispute a charge**, choose **Cleaning fee $50.00**, type a reason and click **Submit** (#1011 shows the button disabled: the 7-day window has ended). As `test.admin@carrus.test` open **Administration**, then **Open disputes**, then #D-2001, compare the pickup and return photos, choose **Reverse charge**, type a reason and click **Confirm**.
-9. Inbox conversations: open **Inbox** to see conversations for current and past reservations, including bookings with no messages yet. Open a conversation to message your host, or use **Open conversation** on a trip. Use **Past trips** and **Load older messages** for history. For a two-person test: as `test.customer@carrus.test` open **Trips**, then #1004, and send a message under **Chat with …**. As `test.partner@carrus.test` open the inbox notice (or reservation #1004) and reply; the customer sees the reply within 15 seconds.
-
-To follow the written test cases (TC-S01, TC-B01 and so on) exactly, load their data first with `npm run seed:mateo`, then search **SJC**, Dec 10 2026 10:00 to Dec 13 2026 10:00.
-
-### Automated
-
-```bash
-npm test                  # logic tests, no database needed
-npm run test:integration  # 24 database tests; needs local Supabase running
-npx playwright install chromium   # first time only
-npm run test:e2e          # 13 browser tests
+```mermaid
+flowchart LR
+    B["Renter, partner, or admin browser"] --> A["Next.js on Vercel or localhost"]
+    A --> S["Supabase Auth and Storage"]
+    A --> D["Postgres with row-level security"]
+    A --> E["Search adapters and optional partner feeds"]
+    A --> G["Place, weather, route, and image services"]
+    B --> M["Leaflet and OpenStreetMap tiles"]
 ```
 
-The integration and browser tests load the `seed:mateo` data. Run `npm run seed:demo` afterwards to get the photographed listings back.
-`docs/TEST_MATRIX.md` lists every test case ID, whether it passes, and which features are not built yet.
+**Stack.** Next.js 16 App Router and Turbopack, React 19, TypeScript, Tailwind CSS 4, Lucide icons, Zod validation, Supabase Auth/Postgres/Storage, and Leaflet maps. GitHub Actions runs CI, Vercel hosts the app, and Supabase CLI with Docker runs the local backend. Vitest handles unit and database integration tests. Playwright runs Chromium browser tests. Exact dependencies are locked in [package-lock.json](package-lock.json).
 
-## Commands
+**How a booking works.** Next.js validates location and rental dates, queries enabled search adapters, and filters the returned inventory. A selected native listing produces a server-side quote. Checkout rechecks availability and uses Supabase database functions to manage booking state and occupancy. Supabase Auth sessions and row-level security limit records to the appropriate users. Booking actions also create task and notification data, and native reservation threads periodically refresh while open. Photos and documents use Supabase Storage, with private access for sensitive uploads.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` / `build` / `start` | Develop, build, serve |
-| `npm run lint` / `typecheck` | ESLint, TypeScript |
-| `npm test` | Unit tests (no database needed) |
-| `npm run test:integration` | Database tests against local Supabase. **Resets fixture data.** |
-| `npm run test:e2e` | Browser tests (starts or reuses the dev server). **Resets fixture data.** First time: `npx playwright install chromium` |
-| `npm run db:start` / `db:stop` | Start or stop local Supabase |
-| `npm run db:reset` | Recreate the local database from `supabase/migrations` |
-| `npm run db:migrate` | Apply new migrations to the local database |
-| `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` after a schema change |
-| `npm run seed:demo` | Reset, then seed six photographed showcase vehicles in San Jose, available for a year |
-| `npm run seed:mateo` | Reset, then seed four SJC vehicles. Add `-- --with-reservation` for RES-TEST-001 |
-| `npm run seed:sanjay` | Reset, then seed seven San Jose vehicles (January 2027 dates) and reservations #1001–#1003 for the pickup condition check (TC-PC), active #1004–#1007 for the return inspection (TC-RA) and completed #1008–#1011 for disputes (TC-DS) |
-| `npm run test:reset` | Remove all app data and fixture accounts |
+| Connection | Purpose |
+| --- | --- |
+| Supabase Auth, Postgres, Storage | Sessions, profiles, roles, listings, bookings, messages, uploads, and authorization |
+| Open-Meteo | Place suggestions and weather for trip planning |
+| OSRM, OpenStreetMap, Leaflet | Driving route estimates, map tiles, and interactive maps |
+| NHTSA vPIC and Wikimedia Commons | Optional Fleet model data and credited photos. Wikimedia also supplies selected stock images |
+| Fontshare | Clash Display and Satoshi fonts |
+| Configured partner feeds | Optional server-side inventory feeds through the documented adapter contract. External checkout remains simulated. See [feed configuration](docs/PARTNER_FEEDS.md) |
 
-Seed and reset commands refuse to run unless the Supabase host is in `TEST_DATABASE_ALLOWLIST` and `APP_ENV` is `development` or `test`.
+| Application endpoint | Purpose |
+| --- | --- |
+| `GET /api/search` | Validates location, dates, and filters and searches enabled sources |
+| `GET /api/vehicles/{id}` | Returns a published vehicle listing |
+| `GET /api/places?q=…` | Looks up place suggestions |
+| `GET /api/directions?from=lat,lng&to=lat,lng` | Returns route distance, duration, path, and steps |
+| `POST /api/link-preview` | Accepts a JSON URL and returns comparison metadata |
 
-## Project layout
+API routes return `{ data }` on success or `{ error }` on failure. Booking and account writes use server actions. See [system guide](docs/ARCHITECTURE.md) for role boundaries, source paths, and service fallbacks.
 
-- `src/app` — pages, server actions and the auth callback route
-- `src/components` — shared UI
-- `src/server` — pricing, search (validator, provider gateway, filters), booking and simulated payment services
-- `src/lib` — environment validation, auth session helpers, Supabase clients, time and money helpers
-- `supabase/migrations` — schema, row-level security and booking functions
-- `scripts/seed.ts` — fixture profiles
-- `tests/unit`, `tests/integration`, `tests/e2e`
+## Test and build
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run test:integration
+npx playwright install chromium
+npm run test:e2e
+npm run build
+```
+
+Run integration and browser tests with the local Supabase stack available. For the three opt-in Fleet cases, start the dev server with `PUBLIC_DEMO_LISTINGS=true`, then run `npx playwright test tests/e2e/carrus-fleet.spec.ts` with `PUBLIC_DEMO_E2E=1`. On PowerShell set each variable with `$env:NAME="value"` in the applicable terminal.
+
+The final app at commit `f89ba7b` passed **181 unit, 95 integration, and 56 Chromium browser tests**, including Fleet. [Final test report](docs/FINAL_TEST_REPORT.md) · [Acceptance matrix](docs/TEST_MATRIX.md) · [Demo walkthrough](docs/course/DEMO.md)
+
+| Location | Contents |
+| --- | --- |
+| [src/app](src/app) and [src/components](src/components) | Pages, route handlers, server actions, and UI |
+| [src/server](src/server) and [src/lib](src/lib) | Domain services, adapters, validation, and shared code |
+| [supabase/migrations](supabase/migrations) and [scripts](scripts) | Database setup, access policies, and local fixtures |
+| [tests](tests) and [.github/workflows](.github/workflows) | Automated verification and CI |
+| [docs/course](docs/course) | Submission PDF, original course artifacts, and demo guide |
+
+[Deployment guide](docs/DEPLOYMENT.md) · [Engineering progress log](docs/PROGRESS.md) · [Design decisions](docs/DECISIONS.md)

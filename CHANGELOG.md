@@ -2,6 +2,12 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 - Final course project package
+
+- Added a final project README with a dark-mode gallery, renter and partner workflows, local setup instructions, and a system overview.
+- Indexed the original coursework and added the repository submission PDF, final test report, and demo walkthrough.
+- This documentation update requires no migrations or configuration changes.
+
 ## 2026-12-05 — Clearer light mode and reliable theme switching
 
 Released through [PR #8](https://github.com/Norsedude/Carrus/pull/8). Production app deployment and the Supabase integration succeeded for merge commit `f411be9` (confirmed December 5 at 2:29 a.m. Pacific). Feature testing passed locally; the signed-in production smoke check remains pending.

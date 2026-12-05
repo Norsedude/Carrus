@@ -5,6 +5,12 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Final course project documentation (2026-12-05)
+
+- The README covers the final app, how to use it, local setup, architecture, and validation. The course index maps the syllabus deliverables to original artifacts and the final product package.
+- The submission PDF contains the repository link, tools, locked library inventory, and build and test steps. The final test report records 332 passing tests at app commit f89ba7b.
+- The gallery currently shows the final app running locally in dark mode with fixture data. The hosted preview is gated.
+
 ### Light-mode visibility and theme-toggle fixes (2026-12-05)
 
 - Developed and tested on `feat/light-mode-contrast` before release. Shared light-theme tokens now use softer surfaces, stronger text and field boundaries, richer accent presets and primary actions, subtle card depth, and more vivid marketing photos. Dark-theme palette values are preserved.
