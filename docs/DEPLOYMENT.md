@@ -44,3 +44,20 @@ The password gate is enforced by Carrus for its pages and image routes, with a s
 2. Try a wrong password, then the saved password. Confirm the site opens, and refresh it.
 3. Sign in to a Carrus account. Search, open a vehicle, and check that the database returns results after listings have been added and approved.
 4. Open a second private window to confirm it still asks for the site password. Check the Vercel and Supabase deployment logs after each push to `main`.
+
+## Release checklist
+
+Use [CHANGELOG.md](../CHANGELOG.md) for user-facing patch notes and [PROGRESS.md](PROGRESS.md) for the engineering update log.
+
+1. **Before merge:** add a dated patch-note entry, list required migrations or configuration changes, and record validation. Wait for the PR's CI and integration checks to pass on its latest commit.
+2. **Merge the PR into `main`:** record the PR number and merge commit. A feature-branch preview is not the production deployment.
+3. **Check the database:** confirm that the production Supabase integration applied the new migrations successfully, in filename order. Do not run fixture seed scripts or database resets against the hosted database.
+4. **Check the app:** confirm that Vercel's production deployment succeeded for that `main` commit. App and database deployments run independently; a successful app build alone does not prove that a schema-dependent feature is ready.
+5. **Check the feature:** sign in through the private-site gate, complete the release's smoke checks, and check for server errors. Use existing hosted test bookings or create a test booking through the app; local fixture accounts are not production accounts.
+6. **Announce the patch:** link its patch notes and record the confirmed deployment time (Pacific time), merge commit, app deployment result, database migration result, and smoke-check result. If any item is unverified, state that it is pending rather than calling the update live.
+
+For the **2026-12-05 Inbox patch**, verify both `20261206000001_booking_messages.sql` and `20261206000002_conversation_inbox.sql`. Test the Inbox dashboard, a newly booked empty conversation, a renter/host exchange, booking-specific tasks and updates, past history, and saved pane resizing. Opening replies are editable suggestions; they must not appear as messages already sent by either person.
+
+The preceding `20261205000001_vehicle_fuel_type.sql` was made safe to rerun after the production integration reported that `vehicles.fuel_type` already existed. It keeps existing selections, infers fuel types only when adding the column for the first time, and ensures the default, non-null rule, check constraint and index exist. An incompatible existing type or invalid data still fails explicitly instead of being silently rewritten.
+
+If deployment fails, preserve the failed logs and the migration status. Vercel can return to the previous app deployment; that does not undo database migrations. The Inbox migrations add data structures and update message handling, so do not drop message tables or delete conversations as an app rollback step.

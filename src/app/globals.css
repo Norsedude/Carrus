@@ -363,3 +363,7 @@ input[type="range"] {
 .trip-map .leaflet-control-attribution {
   font-size: 11px;
 }
+
+/* Inbox is a viewport workspace; each pane scrolls independently. */
+body:has([data-inbox-workspace]) > footer { display: none; }
+body:has([data-inbox-workspace]) .page-enter { animation: none; }
