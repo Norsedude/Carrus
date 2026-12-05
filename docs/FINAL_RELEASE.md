@@ -5,7 +5,7 @@ This is the final build designated by the project owner. It includes the shared 
 ## Release scope
 
 - README product description, renter/host/admin feature highlights, interface showcase, setup and architecture.
-- 32 screenshots: all seven prior standalone assets refreshed, with expanded page coverage and explicit fixture-dependent gaps.
+- 26 actual deployed-site screenshots, including photographed inventory, booking views, and populated administrative queues. These supersede the initial local gallery; role-dependent coverage gaps are documented in the gallery.
 - Updated patch notes, progress log, demo walkthrough, and repository submission guide.
 - Repeatable local capture scripts; no production data resets or new migrations/configuration.
 
@@ -33,3 +33,11 @@ The earlier complete application test run remains recorded in [FINAL_TEST_REPORT
 - Localhost was restarted for continued testing. Existing local records were preserved.
 
 This record is a documentation-only follow-up to the validated and deployed merge. Follow [the release checklist](DEPLOYMENT.md#release-checklist) for remaining signed-in smoke checks.
+
+## Live gallery follow-up
+
+After the owner signed into the hosted admin account on December 5, the gallery was recaptured from the production website. All 26 current PNGs are live browser captures, cropped and scaled without altering webpage content. Seven obsolete local-only assets were removed. The gallery records filters and coverage limitations.
+
+Signed-in page-rendering smoke checks now cover search, comparison, photographed listings, quote review, checkout, trip/confirmation, Inbox and conversation, account, onboarding, recovery request, administrative sections, and dispute review. The shared return calendar opened with the selected trip. Full transactional production smoke checks remain unperformed: no payment, booking, message, approval, return inspection, or dispute decision was submitted. No production data was reseeded; opening checkout created one temporary quote.
+
+Image contact-sheet review, documentation-link checks, and whitespace checks passed. This follow-up changes images and Markdown only; the application code and migration set remain those validated for PR #9.
