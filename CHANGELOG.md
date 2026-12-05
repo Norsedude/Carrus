@@ -2,6 +2,25 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 — Clearer light mode and reliable theme switching
+
+### Improved
+
+- Softer page backgrounds and warm cards reduce glare. Darker text, clearer borders, and visible keyboard focus make forms and navigation easier to read.
+- All five accent choices have richer colors. Primary buttons follow the selected accent, and vehicle marketing photos retain more color in light mode.
+
+### Fixed
+
+- The header button switches directly between light and dark. It no longer cycles through System, which could make a click appear to do nothing. System is still available in account preferences.
+- System mode continues to follow the device after saving preferences, navigating, or reloading. The header icon and label match the visible theme, including live previews in account settings.
+- The control waits while a theme is being saved. A failed save restores the previous preference and shows a retry message.
+
+### Release checks
+
+- Local validation: **181 unit tests**, **12 repeated theme browser checks**, lint, TypeScript, and production build passed. The light-mode preview also passed **3 FAQ browser scenarios**, desktop/mobile layout checks, and contrast checks across all five accents.
+- No new database migrations or environment variables are required.
+- After deployment, toggle light/dark several times, reload and navigate to another page, then save System in account settings and confirm it follows the device. Check the homepage, sign-in form, and Inbox in both modes.
+
 ## 2026-12-05 — Homepage FAQ
 
 Includes [Beepmay's FAQ PR #7](https://github.com/Norsedude/Carrus/pull/7).

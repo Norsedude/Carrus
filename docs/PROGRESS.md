@@ -5,6 +5,15 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Light-mode visibility and theme-toggle fixes (2026-12-05)
+
+- Developed and tested on `feat/light-mode-contrast` before release. Shared light-theme tokens now use softer surfaces, stronger text and field boundaries, richer accent presets and primary actions, subtle card depth, and more vivid marketing photos. Dark-theme palette values are preserved.
+- Reproduced the apparent missed toggle: the header cycled through System, and a cookie-triggered server render could replace the resolved System theme with the server's light fallback. Local component state could also disagree with account preference previews.
+- The header now switches the visible light/dark mode directly and subscribes to the root theme attributes. System remains in account settings and is resolved again after server updates and device changes. Pending saves prevent overlapping changes; failures restore the previous preference with feedback.
+- Validation: lint, TypeScript, production build and 181 unit tests passed. Four new Playwright scenarios passed three consecutive runs (12 checks), covering both device color schemes, repeated toggles, cookie persistence, navigation/reload, delayed/failed saves, and saving System through the account form. Three existing FAQ browser scenarios and manual desktop/mobile light/dark previews also passed during this change.
+- Measured light-theme token contrast across all five accents: primary button labels at least 6.17:1, accent text on its soft background at least 4.66:1, muted text on the page 4.55:1, and field boundaries 3.64:1. These checks do not constitute a full accessibility audit.
+- User-facing changes and smoke checks are in [the patch notes](../CHANGELOG.md#2026-12-05--clearer-light-mode-and-reliable-theme-switching). No new migrations or environment variables. Deployment confirmation is recorded below after the main merge; local validation does not imply a live deployment.
+
 ### Homepage FAQ review and release (2026-12-05)
 
 - Beepmay's PR #7 adds a native details/summary FAQ section to the homepage, with nine answers and a direct `/#faq` anchor.
