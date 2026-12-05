@@ -4,6 +4,8 @@ Updates are listed newest first. A merge into `main` starts deployment; the upda
 
 ## 2026-12-05 — Clearer light mode and reliable theme switching
 
+Released through [PR #8](https://github.com/Norsedude/Carrus/pull/8). Production app deployment and the Supabase integration succeeded for merge commit `f411be9` (confirmed December 5 at 2:29 a.m. Pacific). Feature testing passed locally; the signed-in production smoke check remains pending.
+
 ### Improved
 
 - Softer page backgrounds and warm cards reduce glare. Darker text, clearer borders, and visible keyboard focus make forms and navigation easier to read.
