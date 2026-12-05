@@ -6,10 +6,11 @@ import { FAQS } from "@/lib/faq";
 export function FaqSection() {
   return (
     <Reveal>
-      <section aria-labelledby="faq-heading">
+      <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-24" data-testid="homepage-faq">
         <h2 id="faq-heading" className="text-4xl sm:text-5xl">
           Frequently asked questions
         </h2>
+        <p className="mt-3 text-sm text-gray-600">About this Carrus prototype. Bookings and payments are simulated.</p>
         <div className="mt-8 max-w-3xl space-y-3">
           {FAQS.map((f) => (
             <details key={f.question} className="group rounded-2xl border hairline bg-white open:shadow-sm">

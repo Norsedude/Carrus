@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FAQS } from "@/lib/faq";
+import { FREE_CANCEL_HOURS } from "@/server/booking/cancellation";
+import { CLEANING_FEE_CENTS, FUEL_FEE_PER_QUARTER_CENTS } from "@/server/inspections/fees";
 
 describe("home page FAQ", () => {
   it("has a question and an answer for every entry, with no duplicates", () => {
@@ -17,8 +19,8 @@ describe("home page FAQ", () => {
 
   it("matches the fees the app actually charges", () => {
     const text = FAQS.map((f) => f.answer).join(" ");
-    expect(text).toContain("$50");
-    expect(text).toContain("$20");
-    expect(text).toContain("24 hours");
+    expect(text).toContain(`$${CLEANING_FEE_CENTS / 100}`);
+    expect(text).toContain(`$${FUEL_FEE_PER_QUARTER_CENTS / 100}`);
+    expect(text).toContain(`${FREE_CANCEL_HOURS} hours`);
   });
 });
