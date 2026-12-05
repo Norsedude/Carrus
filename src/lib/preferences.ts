@@ -10,11 +10,11 @@ export const PREFS_COOKIE = "carrus_prefs";
 export const THEMES = ["light", "dark", "system"] as const;
 export const ACCENTS = ["cobalt", "sage", "sand", "clay", "graphite"] as const;
 export const ACCENT_LABELS: Record<(typeof ACCENTS)[number], { label: string; swatch: string }> = {
-  graphite: { label: "Graphite", swatch: "#3d3d3b" },
-  sand: { label: "Sand", swatch: "#b8925a" },
-  sage: { label: "Sage", swatch: "#6f8f76" },
-  cobalt: { label: "Cobalt", swatch: "#4a64d8" },
-  clay: { label: "Clay", swatch: "#c06a50" },
+  graphite: { label: "Graphite", swatch: "#344451" },
+  sand: { label: "Sand", swatch: "#80551d" },
+  sage: { label: "Sage", swatch: "#2c6348" },
+  cobalt: { label: "Cobalt", swatch: "#2447b5" },
+  clay: { label: "Clay", swatch: "#a1452e" },
 };
 
 const locationLabels = KNOWN_LOCATIONS.map((l) => l.label);

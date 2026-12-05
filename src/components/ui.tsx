@@ -13,9 +13,9 @@ export const btnDanger = `${btn} border border-red-300 bg-transparent text-red-7
 export const linkCls =
   "font-medium text-gray-900 underline decoration-gray-400 underline-offset-4 hover:decoration-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent";
 export const inputCls =
-  "block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-[0.95rem] text-gray-900 placeholder:text-gray-500 " +
-  "hover:border-gray-400 focus:border-gray-900 focus:outline-2 focus:outline-offset-1 focus:outline-accent/40 aria-[invalid=true]:border-red-600";
-export const cardCls = "rounded-2xl border hairline bg-white";
+  "field-control block w-full rounded-lg border border-gray-300 bg-field px-3.5 py-2.5 text-[0.95rem] text-gray-900 placeholder:text-gray-500 " +
+  "hover:border-gray-400 focus:border-accent dark:focus:border-gray-900 focus:outline-2 focus:outline-offset-1 focus:outline-accent dark:focus:outline-accent/40 aria-[invalid=true]:border-red-600";
+export const cardCls = "surface-card rounded-2xl border hairline bg-white";
 export const eyebrowCls =
   "inline-flex items-center rounded-full border border-accent/40 bg-accent-soft/60 px-3 py-1 text-[0.72rem] font-medium uppercase tracking-[0.16em] text-accent";
 

@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------------
    Carrus v3 — brutalist luxury, Swiss minimal.
-   Neutral off-white / deep-black palette, one soft accent the user can pick,
+   Paper-toned light surfaces, crisp ink, and a user-selected accent,
    heavy geometric display type (Clash Display) over a clean grotesk (Satoshi).
    Every color below is a CSS variable so light, dark and "system" themes
    restyle the whole app, including pages that use Tailwind gray/white classes.
@@ -17,6 +17,7 @@
   /* Surfaces & ink */
   --color-surface: var(--c-surface);
   --color-white: var(--c-card);
+  --color-field: var(--c-input);
   --color-ink: var(--g-900);
   --color-snow: #fafafa; /* fixed light text on photos / always-dark panels */
   --color-night: var(--c-night);
@@ -72,47 +73,51 @@
 /* ------------------------------------------------------------ light theme */
 :root {
   color-scheme: light;
-  --c-surface: #f3f3f1;
-  --c-card: #ffffff;
+  --c-surface: #e8eceb;
+  --c-card: #f9f8f2;
+  --c-input: #fffdf6;
   --c-night: #111111;
-  --c-brand: #111111;
-  --c-brand-hover: #2b2b2b;
-  --c-brand-soft: #e6e6e3;
-  --c-brand-contrast: #f7f7f5;
+  --c-brand: var(--c-accent);
+  --c-brand-hover: var(--c-accent-hover);
+  --c-brand-soft: var(--c-accent-soft);
+  --c-brand-contrast: #ffffff;
 
-  --g-50: #f8f8f7;
-  --g-100: #efefed;
-  --g-200: #e1e1de;
-  --g-300: #cfcfcb;
-  --g-400: #a3a39f;
-  --g-500: #696966;
-  --g-600: #545451;
-  --g-700: #3d3d3b;
-  --g-800: #2c2c2b;
-  --g-900: #1a1a1a;
-  --g-950: #070707;
+  --g-50: #f1f3f4;
+  --g-100: #e4e8ec;
+  --g-200: #c5cdd5;
+  --g-300: #778793;
+  --g-400: #5b6c7a;
+  --g-500: #4d5f6e;
+  --g-600: #3d505f;
+  --g-700: #2c414f;
+  --g-800: #1f3342;
+  --g-900: #142a39;
+  --g-950: #0a1c28;
 
-  --r-50: #fbefed; --r-300: #e7b3ab; --r-600: #b83a2a; --r-700: #9d2f22; --r-900: #5e1c14;
-  --a-50: #faf4e6; --a-100: #f3e7c6; --a-300: #dcc183; --a-800: #6b5016; --a-900: #574112; --a-950: #33260a;
-  --e-50: #edf5ef; --e-100: #d8eadc; --e-200: #b9d8c0; --e-700: #2f6b41; --e-800: #255635; --e-900: #1c4128; --e-950: #10261a;
+  --r-50: #f8e5df; --r-300: #cf8c7a; --r-600: #b33428; --r-700: #93291e; --r-900: #642018;
+  --a-50: #f7edd6; --a-100: #efdcad; --a-300: #b99545; --a-800: #69440d; --a-900: #533408; --a-950: #342003;
+  --e-50: #e4efe4; --e-100: #cee2d2; --e-200: #8eb59d; --e-700: #23583d; --e-800: #1b4732; --e-900: #153a29; --e-950: #102c20;
 
-  --hairline: rgb(17 17 17 / 0.1);
-  --shadow-soft: 0 1px 0 rgb(17 17 17 / 0.04), 0 12px 32px -18px rgb(17 17 17 / 0.25);
+  --hairline: rgb(31 51 66 / 0.24);
+  --shadow-card: 0 1px 3px rgb(31 51 66 / 0.08), 0 5px 16px -12px rgb(31 51 66 / 0.22);
+  --shadow-soft: 0 2px 4px rgb(31 51 66 / 0.07), 0 14px 32px -18px rgb(31 51 66 / 0.3);
 }
 
-/* Accent presets (data-accent on <html>). "cobalt" is the default. */
+/* Accent presets: solid actions and readable, clearly tinted highlights. */
 :root { --c-accent-contrast: #ffffff; }
-:root, [data-accent="cobalt"] { --c-accent: #3550c8; --c-accent-soft: #e8ecfc; }
-[data-accent="graphite"] { --c-accent: #3d3d3b; --c-accent-soft: #e6e6e3; }
-[data-accent="sand"] { --c-accent: #8a6a3b; --c-accent-soft: #f1e9dc; }
-[data-accent="sage"] { --c-accent: #4f6b55; --c-accent-soft: #e3ece4; }
-[data-accent="clay"] { --c-accent: #a5523a; --c-accent-soft: #f6e5df; }
+:root, [data-accent="cobalt"] { --c-accent: #2447b5; --c-accent-hover: #1a348a; --c-accent-soft: #dce5fc; }
+[data-accent="graphite"] { --c-accent: #344451; --c-accent-hover: #25343f; --c-accent-soft: #dce3e9; }
+[data-accent="sand"] { --c-accent: #80551d; --c-accent-hover: #634015; --c-accent-soft: #efdfc2; }
+[data-accent="sage"] { --c-accent: #2c6348; --c-accent-hover: #204d36; --c-accent-soft: #d5e8dc; }
+[data-accent="clay"] { --c-accent: #a1452e; --c-accent-hover: #803522; --c-accent-soft: #f3dbd1; }
 
 /* ------------------------------------------------------------- dark theme */
 [data-theme="dark"] {
   color-scheme: dark;
   --c-surface: #121212;
   --c-card: #1a1a1a;
+  --c-input: #1a1a1a;
+  --shadow-card: none;
   --c-night: #1f1f1f;
   --c-brand: #f2f2f2;
   --c-brand-hover: #ffffff;
@@ -222,6 +227,13 @@ input[type="range"] {
   filter: invert(1);
 }
 
+/* Surface depth is subtle in light mode; dark surfaces retain their old treatment. */
+.surface-card { box-shadow: var(--shadow-card); }
+:root:not([data-theme="dark"]) .field-control:focus {
+  outline-color: var(--c-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 16%, transparent);
+}
+
 /* Hairline utility used by the brutalist cards. */
 .hairline {
   border-color: var(--hairline);
@@ -287,6 +299,16 @@ input[type="range"] {
 .photo-luxe:hover img {
   filter: saturate(1) contrast(1);
   transform: scale(1.05);
+}
+
+/* Light-mode marketing photos keep their color instead of being washed out.
+   Condition-check evidence and profile photos do not use photo-luxe. */
+:root:not([data-theme="dark"]) .photo-luxe img {
+  filter: saturate(1.1) contrast(1.04);
+}
+:root:not([data-theme="dark"]) .group:hover .photo-luxe img,
+:root:not([data-theme="dark"]) .photo-luxe:hover img {
+  filter: saturate(1.14) contrast(1.06);
 }
 
 /* Geometric icon tile that tilts 12deg on hover. */
