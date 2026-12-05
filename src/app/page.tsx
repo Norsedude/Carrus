@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { GarageArt, KeyArt, ReceiptArt, RoadArt } from "@/components/illustrations";
 import { SupportSection } from "@/components/support-section";
 import { Reveal } from "@/components/reveal";
+import { FaqSection } from "@/components/faq-section";
 import { SearchForm } from "@/components/search-form";
 import { SourcesMarquee } from "@/components/sources-marquee";
 import { btnPrimary, eyebrowCls } from "@/components/ui";
@@ -138,6 +139,8 @@ export default async function HomePage() {
             </ul>
           </section>
         )}
+
+        <FaqSection />
 
         <Reveal>
           <SourcesMarquee connectedSources={connectedSources} />

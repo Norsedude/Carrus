@@ -2,6 +2,23 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 — Homepage FAQ
+
+Includes [Beepmay's FAQ PR #7](https://github.com/Norsedude/Carrus/pull/7).
+
+### New and improved
+
+- Nine expandable answers on the homepage cover booking, insurance uploads, driver documents, additional drivers, cancellation, accidents, delivery, discounts, and cleaning/return fees.
+- Open the section directly at `/#faq`. Answers work with a mouse, keyboard, or JavaScript disabled, and fit mobile screens.
+- Answers describe the app's implemented behavior: guest checkout is available, driver documents are required before pickup, and late cancellation can retain one day's rate. Cleaning fees account for the car's condition at pickup.
+- Insurance, license, additional-driver and safety wording avoids presenting unconfirmed real-rental policies or services as established Carrus guarantees. Bookings and payments are identified as simulated.
+
+### Release checks
+
+- Local validation: **181 unit tests**, **3 FAQ browser scenarios**, lint, TypeScript, and production build passed.
+- Integrated with current `main`, including the Inbox release. No new database migrations or environment variables are required for this patch.
+- After deployment, open the homepage FAQ, expand an answer, and test keyboard interaction and a phone-width layout. CI and database integration checks must pass before merge.
+
 ## 2026-12-05 — Inbox dashboard and booking conversations
 
 Includes [Sanjay's customer/host chat PR #6](https://github.com/Norsedude/Carrus/pull/6) and the expanded Inbox experience.

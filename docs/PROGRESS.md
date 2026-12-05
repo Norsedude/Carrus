@@ -5,6 +5,13 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Homepage FAQ review and release (2026-12-05)
+
+- Beepmay's PR #7 adds a native details/summary FAQ section to the homepage, with nine answers and a direct `/#faq` anchor.
+- Reviewed against current `main` and the implemented booking, document, cancellation and return-fee behavior. Corrected the guest-account requirement, missing document requirements, late-cancellation information and cleaning baseline; replaced unconfirmed policy claims with accurate prototype descriptions.
+- Local validation: 181 unit tests; desktop mouse/keyboard, mobile and JavaScript-disabled FAQ browser tests; lint, TypeScript and production build passed. GitHub CI and integration checks gate the merge.
+- User-facing notes are in [the patch notes](../CHANGELOG.md#2026-12-05--homepage-faq). This patch requires no new migrations or environment variables.
+
 ### Inbox release to main (2026-12-05)
 
 - User-facing changes and rollout requirements are in [the patch notes](../CHANGELOG.md#2026-12-05--inbox-dashboard-and-booking-conversations).
