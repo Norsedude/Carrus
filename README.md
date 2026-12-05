@@ -19,7 +19,7 @@ The hosted preview requires the shared site password before Carrus account sign-
 | [![Inbox overview with conversation list, required actions, and updates](docs/screenshots/inbox-desktop.png)](docs/screenshots/inbox-desktop.png) | [![Booking conversation with suggested replies, booking details, and tasks](docs/screenshots/conversation-desktop.png)](docs/screenshots/conversation-desktop.png) |
 | Review open tasks and recent conversations. | See the booking details, suggested replies, and next action. |
 
-Dark-mode screenshots from the current source running locally with fixture data. The hosted preview requires a site password.
+Actual dark-mode captures from [the deployed Carrus website](https://carrus-mks.vercel.app/), taken December 5, 2026. Vehicle photos and records are shown as rendered on the live course prototype.
 
 <img src="docs/screenshots/trip-calendar.png" width="380" alt="Return calendar showing both times, with the pickup, trip days, and return highlighted">
 
@@ -41,7 +41,7 @@ Account settings include profile and avatar management, saved searches, light/da
 
 ## Explore the interface
 
-These screenshots show the current local application with demonstration records. Click an image to inspect it at full size. The [complete screenshot gallery](docs/screenshots/README.md) includes account, authentication, listing, reservation, and administrative pages.
+These screenshots show the deployed application with its hosted demonstration records and vehicle photographs. Click an image to inspect it at full size. The [live screenshot gallery](docs/screenshots/README.md) includes search, checkout, trips, conversations, account settings, onboarding, and administrative pages.
 
 | Search and filter | Compare vehicles |
 | --- | --- |
@@ -51,13 +51,13 @@ These screenshots show the current local application with demonstration records.
 | --- | --- |
 | [![Vehicle detail page](docs/screenshots/vehicle-desktop.png)](docs/screenshots/vehicle-desktop.png) | [![Reservation details and preparation workspace](docs/screenshots/trip-details-desktop.png)](docs/screenshots/trip-details-desktop.png) |
 
-| Host workspace | Administrator workspace |
+| Partner onboarding | Administrator workspace |
 | --- | --- |
-| [![Partner fleet and reservation dashboard](docs/screenshots/partner-desktop.png)](docs/screenshots/partner-desktop.png) | [![Administrator overview](docs/screenshots/admin-desktop.png)](docs/screenshots/admin-desktop.png) |
+| [![Join the Fleet on the deployed Carrus website](docs/screenshots/join-fleet-desktop.png)](docs/screenshots/join-fleet-desktop.png) | [![Administrator overview](docs/screenshots/admin-desktop.png)](docs/screenshots/admin-desktop.png) |
 
 ### Prototype scope
 
-Carrus is a CMPE 131 course prototype. Payment approvals, external checkout, and generated Fleet prices are simulations. Optional external feeds and public map, weather, route, and photo services depend on configuration and availability. Local screenshots show fixture records and may include empty queues or illustrated vehicle placeholders. The original course design presentation is retained as a historical deliverable; the gallery documents the implemented interface.
+Carrus is a CMPE 131 course prototype. Payment approvals, external checkout, and generated Fleet prices are simulations. Optional external feeds and public map, weather, route, and photo services depend on configuration and availability. Screenshots use the hosted prototype's existing demonstration records; they do not represent real rentals. The original course design presentation is retained as a historical deliverable; the gallery documents the implemented interface.
 
 ## Use Carrus
 

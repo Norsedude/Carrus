@@ -1,76 +1,54 @@
-# Carrus interface gallery
+# Carrus live interface gallery
 
-Captured December 5, 2026 from the current source on `feat/search-date-picker`, running locally with existing demonstration records. Desktop images use a 1440 × 1000 viewport, dark appearance, and reduced motion. Images are viewport captures; scroll within the application to see longer forms and dashboards. Vehicle illustrations and empty review queues reflect the local records.
+All 26 images in this directory were captured directly from [carrus-mks.vercel.app](https://carrus-mks.vercel.app/) on December 5, 2026, using the signed-in admin session supplied by the project owner. These are actual browser screenshots of the deployed course prototype and its existing hosted demonstration records. Vehicle photos are those rendered by the website. No local server, substituted images, or generated UI mockups were used for these captures.
+
+Browser chrome is cropped out, wide captures are scaled to at most 1920 pixels, and the calendar is cropped to its dialog. The reservation oversight image is cropped above the inspection thumbnails. Account search is filtered to `carrus.demo`, partner applications to Awaiting review, and support to Answered to avoid publishing personal contacts or user-entered ticket content. No approvals, messages, reservations, payments, or disputes were submitted. Opening review/checkout created one short-lived quote without reserving the car.
 
 [Project overview and setup](../../README.md)
 
 ## Discover and reserve
 
-| Page | Preview |
+| Live page | Screenshot |
 | --- | --- |
 | Home | [![Home](home-desktop.png)](home-desktop.png) |
-| Pickup and return calendar | [![Shared date picker](trip-calendar.png)](trip-calendar.png) |
-| Search, weather, and filters | [![Search](search-desktop.png)](search-desktop.png) |
-| Vehicle details | [![Vehicle](vehicle-desktop.png)](vehicle-desktop.png) |
-| Comparison | [![Comparison](compare-desktop.png)](compare-desktop.png) |
+| Shared pickup/return calendar | [![Calendar](trip-calendar.png)](trip-calendar.png) |
+| Search, weather, filters, and photographed inventory | [![Search](search-desktop.png)](search-desktop.png) |
+| Mustang listing | [![Vehicle](vehicle-desktop.png)](vehicle-desktop.png) |
+| Explorer, Mustang, and Land Cruiser comparison | [![Comparison](compare-desktop.png)](compare-desktop.png) |
 | Reservation review | [![Review](booking-review-desktop.png)](booking-review-desktop.png) |
-| Checkout | [![Checkout](checkout-desktop.png)](checkout-desktop.png) |
-| Confirmation | [![Confirmation](confirmation-desktop.png)](confirmation-desktop.png) |
+| Checkout (not submitted) | [![Checkout](checkout-desktop.png)](checkout-desktop.png) |
+| Existing F-150 reservation confirmation | [![Confirmation](confirmation-desktop.png)](confirmation-desktop.png) |
 
-## Renter workspace
+## Trip and account workspace
 
-| Page | Preview |
+| Live page | Screenshot |
 | --- | --- |
-| Trips | [![Trips](trips-desktop.png)](trips-desktop.png) |
-| Trip details and preparation | [![Trip details](trip-details-desktop.png)](trip-details-desktop.png) |
+| Trips and pickup map | [![Trips](trips-desktop.png)](trips-desktop.png) |
+| F-150 trip details and pickup preparation | [![Trip details](trip-details-desktop.png)](trip-details-desktop.png) |
 | Inbox dashboard | [![Inbox](inbox-desktop.png)](inbox-desktop.png) |
-| Booking conversation | [![Conversation](conversation-desktop.png)](conversation-desktop.png) |
-| Account and preferences | [![Account](account-desktop.png)](account-desktop.png) |
-
-## Access and onboarding
-
-| Page | Preview |
-| --- | --- |
-| Sign in | [![Sign in](login-desktop.png)](login-desktop.png) |
-| Create account | [![Create account](signup-desktop.png)](signup-desktop.png) |
-| Request password reset | [![Password reset request](forgot-password-desktop.png)](forgot-password-desktop.png) |
-| Join the Fleet | [![Partner onboarding](join-fleet-desktop.png)](join-fleet-desktop.png) |
-| Demo account access | [![Demo access](demo-desktop.png)](demo-desktop.png) |
-
-## Host workspace
-
-| Page | Preview |
-| --- | --- |
-| Partner dashboard | [![Partner dashboard](partner-desktop.png)](partner-desktop.png) |
-| Add vehicle | [![Add vehicle](listing-new-desktop.png)](listing-new-desktop.png) |
-| Edit vehicle, media section | [![Edit vehicle](listing-edit-desktop.png)](listing-edit-desktop.png) |
-| Reservation details | [![Host reservation](reservation-desktop.png)](reservation-desktop.png) |
+| Booking conversation and suggested openings | [![Conversation](conversation-desktop.png)](conversation-desktop.png) |
+| Account | [![Account](account-desktop.png)](account-desktop.png) |
+| Request password reset (not submitted) | [![Recovery](forgot-password-desktop.png)](forgot-password-desktop.png) |
+| Join the Fleet | [![Onboarding](join-fleet-desktop.png)](join-fleet-desktop.png) |
 
 ## Administration
 
-| Page | Preview |
+| Live page | Screenshot |
 | --- | --- |
-| Overview | [![Administration](admin-desktop.png)](admin-desktop.png) |
-| Accounts | [![Accounts](admin-accounts-desktop.png)](admin-accounts-desktop.png) |
-| Partner applications | [![Partners](admin-partners-desktop.png)](admin-partners-desktop.png) |
-| Listings | [![Listings](admin-listings-desktop.png)](admin-listings-desktop.png) |
+| Overview with populated review queues | [![Administration](admin-desktop.png)](admin-desktop.png) |
+| Demo accounts search | [![Accounts](admin-accounts-desktop.png)](admin-accounts-desktop.png) |
+| Pending partner applications | [![Partners](admin-partners-desktop.png)](admin-partners-desktop.png) |
+| Listing review with vehicle photographs | [![Listings](admin-listings-desktop.png)](admin-listings-desktop.png) |
 | Reservations | [![Reservations](admin-reservations-desktop.png)](admin-reservations-desktop.png) |
-| Reservation detail | [![Reservation detail](admin-reservation-desktop.png)](admin-reservation-desktop.png) |
-| Disputes | [![Disputes](admin-disputes-desktop.png)](admin-disputes-desktop.png) |
-| Support | [![Support](admin-support-desktop.png)](admin-support-desktop.png) |
+| Land Cruiser reservation and assessed return fee | [![Reservation detail](admin-reservation-desktop.png)](admin-reservation-desktop.png) |
+| Disputes queue | [![Disputes](admin-disputes-desktop.png)](admin-disputes-desktop.png) |
+| Dispute review and decision form (not submitted) | [![Dispute review](admin-dispute-detail-desktop.png)](admin-dispute-detail-desktop.png) |
+| Support, Answered filter (empty) | [![Support](admin-support-desktop.png)](admin-support-desktop.png) |
 | Reports | [![Reports](admin-reports-desktop.png)](admin-reports-desktop.png) |
 | Audit log | [![Audit log](admin-audit-desktop.png)](admin-audit-desktop.png) |
 
-## Coverage and reproduction
+## Coverage
 
-All seven earlier standalone screenshot assets have been refreshed. This gallery covers 31 distinct page views plus the date-picker dialog. The following conditional routes are not represented as completed workflows:
+The supplied account has Customer and Admin roles. Partner-only fleet editing and inspection forms were not captured through this session. Sign-in and signup redirect an authenticated user to Account. Pickup checks, renter disputes, external checkout, and password completion require the matching booking state, provider order, or recovery session. The gallery does not substitute local images for those unavailable screens. Seven obsolete local-only assets were removed; earlier versions remain in Git history.
 
-- Pickup condition check requires a reservation ready for pickup and driver documents; return inspection requires an active rental with a pickup inspection. The existing local reservation is confirmed, so both routes redirect to its details page.
-- Renter disputes require a completed rental with return charges. Admin dispute detail requires a dispute record. Neither exists in the current local records.
-- External source and external checkout/confirmation screens depend on an enabled provider and a demo order.
-- Password completion requires a recovery session. The production site-password gate is disabled during local development.
-- `/booking/new` and `/external/checkout/new` are transition routes rather than separate stable screens.
-
-Historical screenshots embedded in original course PDFs and presentations remain part of those original deliverables.
-
-With the local backend, fixture accounts, and development server available, run `node scripts/capture-screenshots.mjs`, then `node scripts/capture-screenshot-details.mjs`. The first command writes a route/status report and rejects redirects so they cannot be mistaken for the requested screen. The second refreshes review, checkout, the selected vehicle, and calendar. It creates one short-lived quote but does not submit a booking or payment. Neither script reseeds the database. Fixture dates are December 10–13, 2026; change them and the calendar selectors together for later captures.
+The local capture scripts under `scripts/` remain development utilities. They do not reproduce this live gallery or contain production credentials. To refresh this gallery, sign into the hosted website, capture the corresponding visible pages, inspect for private information, and update this capture note.

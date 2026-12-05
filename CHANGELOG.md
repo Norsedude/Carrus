@@ -2,6 +2,14 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 - Live website screenshot showcase
+
+- Replaced the local gallery with 26 actual captures from the deployed Carrus website, including photographed search results, comparison, vehicle details, review, checkout, trips, Inbox, and populated admin pages.
+- Added live dispute-review coverage and updated README captions and image provenance. Browser chrome is cropped out; no vehicle photographs or UI content were substituted.
+- Filtered accounts and partner review to demonstration records, and support to the Answered view. Removed seven obsolete local-only screenshot assets; their earlier versions remain recoverable from Git history.
+- Captured the available Customer/Admin views without changing reservation states, submitting payments, sending messages, or resolving review items. One temporary quote was opened for checkout screenshots.
+- Validation: live page and calendar inspection, image contact-sheet review, documentation link checks, and whitespace checks. No runtime code, migrations, or configuration changes.
+
 ## 2026-12-05 - Final Carrus build and interface showcase
 
 - Finalizes the shared pickup/return search calendar together with the course project documentation and interface showcase.

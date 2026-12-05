@@ -5,6 +5,14 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Deployed-site gallery refresh (2026-12-05)
+
+- Replaced the local screenshot gallery with 26 actual browser captures from `https://carrus-mks.vercel.app/`, using the owner-provided signed-in admin session. README screenshots now show hosted vehicle photographs, booking data, and populated administrative queues.
+- All remaining gallery PNGs are live captures. Seven unsupported local-only assets were removed, and the gallery documents the Customer/Admin role boundary and conditional routes. No partner role was granted to the account for the capture.
+- Accounts were filtered to `carrus.demo`, partners to pending applications, and support to Answered; private contacts and inappropriate user ticket text are excluded. Images only received browser-chrome/dialog cropping and size reduction.
+- Live browsing verified search, comparisons, listing details, quote review, checkout rendering, existing trip/confirmation, Inbox/conversation, account, onboarding, recovery request, all admin sections, and dispute review. The shared return calendar opened and displayed the selected trip. No production bookings, payments, messages, approvals, or dispute decisions were submitted; review generated one expiring quote.
+- Visual review, local documentation links, and `git diff --check` passed. This is an image/documentation update; runtime source and migrations are unchanged.
+
 ### Final Carrus release (2026-12-05)
 
 - User designated this as the final build. Release includes the shared search calendar, finalized README and course package, 32 refreshed interface images, gallery coverage notes, and capture scripts.
