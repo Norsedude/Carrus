@@ -47,6 +47,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   await ensureLocation(raw.location);
   const validation = validateSearch(raw, getNow());
   const entered = { location: one(raw.location), pickup: one(raw.pickup), return: one(raw.return) };
+  const searchFilters = Object.fromEntries(Object.entries(raw).filter(
+    (entry): entry is [string, string | string[]] =>
+      entry[1] !== undefined && !Object.hasOwn(entered, entry[0]) && !TRANSIENT.has(entry[0]),
+  ));
   const filterErrors = validation.ok ? {} : validation.fieldErrors;
   const coreInvalid = !validation.ok && (filterErrors.location || filterErrors.pickup || filterErrors.return);
 
@@ -56,7 +60,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <p className={eyebrowCls}>Search</p>
         <h1 className="mt-4 text-5xl text-gray-900">Search vehicles</h1>
         <div className="mt-8">
-          <SearchForm defaults={entered} errors={filterErrors} />
+          <SearchForm defaults={entered} errors={filterErrors} hidden={searchFilters} />
         </div>
       </main>
     );
@@ -112,7 +116,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <main className="mx-auto w-full max-w-[2400px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="sr-only">Vehicles near {criteria.locationLabel}</h1>
-      <SearchForm defaults={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, return: criteria.returnLocal }} />
+      <SearchForm defaults={{ location: criteria.locationLabel, pickup: criteria.pickupLocal, return: criteria.returnLocal }} hidden={searchFilters} />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[0.92rem]">
         <p className="flex items-center gap-2 text-gray-900">
           <MapPin className="size-4 shrink-0 text-gray-500" aria-hidden />

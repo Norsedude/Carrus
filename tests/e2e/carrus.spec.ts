@@ -43,8 +43,15 @@ test.describe("search", () => {
   test("TC-S01: home search returns the four vehicles with full totals", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("Where").fill("SJC");
-    await page.getByLabel("Pickup", { exact: true }).fill("2026-12-10T10:00");
-    await page.getByLabel("Return", { exact: true }).fill("2026-12-13T10:00");
+    await page.getByRole("button", { name: "Pickup", exact: true }).click();
+    const picker = page.getByRole("dialog");
+    await picker.getByRole("button", { name: "Thursday, December 10, 2026" }).click();
+    await picker.getByLabel("Pickup time", { exact: true }).selectOption("10:00");
+    await picker.getByRole("button", { name: "Choose return" }).click();
+    await expect(picker).toHaveAccessibleName("Return date and time");
+    await picker.getByRole("button", { name: "Sunday, December 13, 2026" }).click();
+    await picker.getByLabel("Return time", { exact: true }).selectOption("10:00");
+    await picker.getByRole("button", { name: "Apply" }).click();
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByTestId("result-count")).toHaveText("4 vehicles found");
     const totals = { "CAR-001": "$240.00", "CAR-002": "$270.00", "CAR-003": "$210.00", "CAR-004": "$330.00" };
@@ -60,11 +67,8 @@ test.describe("search", () => {
   });
 
   test("TC-S03 / TC-S04: empty location and return-before-pickup are blocked with messages", async ({ page }) => {
-    await page.goto("/");
-    await page.getByLabel("Where").fill("");
-    await page.getByLabel("Pickup", { exact: true }).fill("2026-12-13T10:00");
-    await page.getByLabel("Return", { exact: true }).fill("2026-12-10T10:00");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    // A direct search URL can still contain criteria the calendar won't offer.
+    await page.goto("/search?location=&pickup=2026-12-13T10:00&return=2026-12-10T10:00");
     await expect(page.getByText("Enter a pickup location")).toBeVisible();
     await expect(page.getByText("Return must be after pickup")).toBeVisible();
     await expect(page.getByTestId("vehicle-card")).toHaveCount(0);
