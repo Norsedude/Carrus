@@ -5,7 +5,9 @@
 **San Jose State University · CMPE 131 Software Engineering I · Fall 2026**
 Mateo Ortega · Sanjay Darshan Ramkumar · Ngoc Khanh Pham
 
-[Hosted preview](https://carrus-mks.vercel.app/) · [Run locally](#run-locally) · [Course deliverables](docs/course/README.md) · [Submission PDF](docs/course/carrus-repository-guide.pdf) · [Patch notes](CHANGELOG.md)
+**[Open Carrus on Vercel](https://carrus-mks.vercel.app/)**
+
+[Run locally](#run-locally) · [Course deliverables](docs/course/README.md) · [Submission PDF](docs/course/carrus-repository-guide.pdf) · [Patch notes](CHANGELOG.md)
 
 The hosted preview requires the shared site password before Carrus account sign-in. For independent evaluation, use the local setup below. Payments, external checkout, and generated Fleet pricing are simulated.
 
