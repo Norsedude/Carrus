@@ -7,6 +7,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getCustomerAccess } from "@/server/booking/access";
 import { sendMessage } from "@/server/messages/service";
+import { getConversationAccess } from "@/server/messages/conversations";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -41,6 +42,30 @@ export async function sendMessageAction(_prev: FormState, form: FormData): Promi
   revalidatePath(`/trips/${bookingId}`);
   revalidatePath(`/bookings/${bookingId}/confirmation`);
   revalidatePath(`/partner/reservations/${bookingId}`);
+  revalidatePath(`/inbox/${bookingId}`);
+  revalidatePath("/inbox");
   // sentAt changes on every send so the chat box clears itself.
   return { tone: "success", fieldErrors: {}, values: { body: "", sentAt: String(Date.now()) } };
+}
+
+/** Acknowledge through the latest rendered message, leaving later arrivals unread. */
+export async function markConversationReadAction(bookingId: string, through: string) {
+  if (!isUuid(bookingId) || !Number.isFinite(Date.parse(through))) return;
+  const access = await getConversationAccess(bookingId);
+  if (!access) return;
+  const { error } = await createAdminClient().from("notifications").update({ read_at: new Date().toISOString() })
+    .eq("user_id", access.actorId).eq("booking_id", bookingId).eq("kind", "booking.message")
+    .is("read_at", null).lte("created_at", through);
+  if (error) throw new Error("Unable to mark this conversation as read.");
+  revalidatePath("/inbox");
+}
+
+export async function markBookingUpdatesReadAction(bookingId: string) {
+  const access = await getConversationAccess(bookingId);
+  if (!access) return;
+  const { error } = await createAdminClient().from("notifications").update({ read_at: new Date().toISOString() })
+    .eq("booking_id", bookingId).eq("user_id", access.actorId).is("read_at", null);
+  if (error) throw new Error("Unable to mark booking updates as read.");
+  revalidatePath("/inbox");
+  revalidatePath(`/inbox/${bookingId}`);
 }

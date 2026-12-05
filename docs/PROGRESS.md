@@ -3,7 +3,28 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
-## Status as of 2026-12-02
+## Status as of 2026-12-05
+
+### Inbox release to main (2026-12-05)
+
+- User-facing changes and rollout requirements are in [the patch notes](../CHANGELOG.md#2026-12-05--inbox-dashboard-and-booking-conversations).
+- Release scope: Sanjay's PR #6 plus the standalone Inbox dashboard, booking-specific tasks and updates, booking summaries, suggested first replies, profile identities, saved resizable panes, and chat fixes.
+- Validated locally: 178 unit tests, 12 browser scenarios, lint, TypeScript, and production build. The latest PR commit must also pass GitHub CI and integration checks before merge.
+- Deployment needs both booking-message migrations. No new environment variables, reseeding, or database reset are required. Use the [release checklist](DEPLOYMENT.md#release-checklist) to verify app and database deployments independently.
+
+### Standalone conversation inbox (2026-12-04)
+
+- Dashboard overview summarizes conversations, required steps and updates. Conversation pages load only that booking's tasks and notifications, with clear Do next / Waiting / Complete states, a booking summary, and editable, state-aware opening replies for both parties. Suggested replies are not sent until the user sends them.
+- Desktop column widths and the tasks/updates split support dragging and keyboard adjustment, persist locally and can be reset. The composer is vertically resizable; saved sizes are constrained to keep chat usable on smaller screens.
+
+- Compact conversation rows show the other person's profile name and uploaded avatar (initials when absent), one message preview and unread count. Conversation headers use the same identity; the full-width workspace keeps tasks and updates in separate right-hand panes, with a conversation sidebar and back navigation. Mobile uses section tabs and preserves message drafts.
+
+- Inbox now leads with a paginated conversation list, current/past trip filters, latest-message previews and unread counts. A reservation appears immediately after booking, before the first message.
+- `/inbox/[id]` owns the conversation; trip cards, trip/confirmation pages and host reservation pages link to it. Existing and new message notifications open that page.
+- Past reservation history remains readable after sending closes. Older messages can be expanded beyond the old 500-message cutoff and the API's 1,000-row response cap.
+- Both booking parties and signed guest browsers retain access; unrelated users cannot open or list the conversation. Opening a conversation acknowledges notifications through the latest loaded message, leaving later arrivals unread.
+- Migration `20261206000002_conversation_inbox.sql` adds the RLS-preserving conversation view and serializes sends so concurrent requests obey the flood guard. IME composition no longer submits unfinished messages.
+- Local validation: 178 unit tests, four conversation browser tests, three dashboard/resizing browser tests and five existing trip/inbox browser regressions pass, along with lint, TypeScript and production build. Browser coverage includes booking-to-inbox creation, two-way messaging, unread state, history, permissions, guests and mobile keyboard behavior.
 
 ### Customer and host chat (2026-12-02, branch `feat/booking-chat`)
 

@@ -592,7 +592,18 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            booking_conversations: {
+              Row: {
+                id: string | null; reference: string | null; customer_id: string | null;
+                partner_id: string | null; contact_name: string | null; vehicle_snapshot: Json | null;
+                state: string | null; pickup_at: string | null; return_at: string | null;
+                returned_at: string | null; created_at: string | null; host_id: string | null;
+                host_name: string | null; last_message_body: string | null;
+                last_sender_role: string | null; last_message_at: string | null;
+                updated_at: string | null; customer_unread: number | null; host_unread: number | null;
+              };
+              Relationships: [];
+            };
           }
           Functions: {
             "admin_set_account_status":

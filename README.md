@@ -11,6 +11,8 @@ People need temporary access to vehicles when they are traveling or when their p
 
 ## Docs
 
+- [Patch notes](CHANGELOG.md) - plain-language changes, release requirements, and fixes
+
 - `docs/user-stories.md` — customer and partner user stories
 - `docs/PROGRESS.md` — what is built, what is mocked, what is next (start here to resume work)
 - `docs/DECISIONS.md` — decisions made and proposed defaults awaiting approval
@@ -24,7 +26,7 @@ People need temporary access to vehicles when they are traveling or when their p
 - Supabase: Auth, Postgres with row-level security, run **locally** in Docker through the Supabase CLI
 - Zod (validation), Vitest (unit and integration tests), Playwright (browser tests)
 
-Nothing is hosted or deployed. Payments are simulated; no money moves.
+Local development uses Supabase in Docker. Hosted preview setup and release checks are documented in `docs/DEPLOYMENT.md`. Payments are simulated; no money moves.
 
 ## Run it locally
 
@@ -64,7 +66,7 @@ Demo payment cards: `4242 4242 4242 4242` approves, `4000 0000 0000 0002` declin
 
 ## Where data lives
 
-Nothing is hosted. Each person who runs the project gets their own separate database on their own computer, inside Docker.
+Local development gives each person a separate database on their computer, inside Docker. Hosted deployments use the Supabase project configured for that environment.
 
 - **Accounts:** Supabase Auth stores the email and a hashed password. The app never handles passwords itself.
 - **Profiles and roles:** `profiles` and `user_roles` tables. Roles (customer, partner, admin) come only from `user_roles`.
@@ -86,7 +88,7 @@ For the new external demo checkout, follow [docs/PARTNER_FEEDS.md](docs/PARTNER_
 6. Pickup condition check (TC-PC01 to TC-PC04): run `npm run seed:sanjay`. As `test.partner@carrus.test`, open reservation #1001 from the partner dashboard, click **Prepare vehicle**, tick both boxes and click **Confirm ready**. As `test.customer@carrus.test`, open **Trips**, then #1002, click **Start condition check**, choose the three values, add a JPG or PNG for each photo, tick the confirmation and click **Submit**.
 7. Return inspection and fees (TC-RA01 to TC-RA04): after `npm run seed:sanjay`, as `test.partner@carrus.test` open active reservation #1004 or #1005, click **Start return inspection**, choose the three values (for TC-RA02: None, 1/2, Dirty), add a photo for each category and click **Submit return inspection**. The reservation shows Completed with any fees; as `test.customer@carrus.test` the trip shows the same fees and both sets of photos.
 8. Disputes (TC-DS01 to TC-DS04): after `npm run seed:sanjay`, as `test.customer@carrus.test` open **Trips**, then #1008, click **Dispute a charge**, choose **Cleaning fee $50.00**, type a reason and click **Submit** (#1011 shows the button disabled: the 7-day window has ended). As `test.admin@carrus.test` open **Administration**, then **Open disputes**, then #D-2001, compare the pickup and return photos, choose **Reverse charge**, type a reason and click **Confirm**.
-9. Chat with the host: as `test.customer@carrus.test` open **Trips**, then #1004, and send a message under **Chat with …**. As `test.partner@carrus.test` open the inbox notice (or reservation #1004) and reply; the customer sees the reply within 15 seconds.
+9. Inbox conversations: open **Inbox** to see conversations for current and past reservations, including bookings with no messages yet. Open a conversation to message your host, or use **Open conversation** on a trip. Use **Past trips** and **Load older messages** for history. For a two-person test: as `test.customer@carrus.test` open **Trips**, then #1004, and send a message under **Chat with …**. As `test.partner@carrus.test` open the inbox notice (or reservation #1004) and reply; the customer sees the reply within 15 seconds.
 
 To follow the written test cases (TC-S01, TC-B01 and so on) exactly, load their data first with `npm run seed:mateo`, then search **SJC**, Dec 10 2026 10:00 to Dec 13 2026 10:00.
 

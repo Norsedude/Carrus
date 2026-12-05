@@ -1,17 +1,17 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { startTransition, useActionState, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Avatar } from "@/components/avatar";
+import { InboxChatVisible } from "@/components/inbox-workspace";
+import { BookingSummary, OpeningMessages } from "@/components/booking-context";
+import type { BookingContext } from "@/server/messages/context";
 import type { FormState } from "@/app/actions/auth";
-import { sendMessageAction } from "@/app/actions/messages";
-import { btnPrimary, cardCls, inputCls } from "@/components/ui";
+import { markConversationReadAction, sendMessageAction } from "@/app/actions/messages";
+import { btnPrimary, inputCls } from "@/components/ui";
 import { formatDateTime } from "@/lib/time";
 import type { ChatMessage } from "@/server/messages/service";
 
 const empty: FormState = { fieldErrors: {}, values: {} };
-/** New messages appear without a manual reload while the page is open. */
-const REFRESH_MS = 15_000;
 
 /**
  * The conversation between a reservation's customer and its host. "viewer" is
@@ -21,6 +21,11 @@ export function BookingChat({
   bookingId,
   viewer,
   otherName,
+  otherAvatarUrl,
+  reservationLabel,
+  headerActions,
+  historyControl,
+  bookingContext,
   messages,
   open,
   timeZone,
@@ -28,40 +33,59 @@ export function BookingChat({
   bookingId: string;
   viewer: "customer" | "partner";
   otherName: string;
+  otherAvatarUrl?: string | null;
+  reservationLabel?: string;
+  headerActions?: ReactNode;
+  historyControl?: ReactNode;
+  bookingContext?: Pick<BookingContext, "booking" | "openings">;
   messages: ChatMessage[];
   open: boolean;
   timeZone: string;
 }) {
   const [state, action, pending] = useActionState(sendMessageAction, empty);
-  const router = useRouter();
+  const visible = useContext(InboxChatVisible);
   const listRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const latest = messages.at(-1);
+  const latestCreatedAt = latest?.createdAt;
+  const latestId = latest?.id;
+  const scrollState = useRef<{ height: number; latestId: string | undefined } | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, REFRESH_MS);
-    return () => clearInterval(id);
-  }, [open, router]);
+    const read = () => {
+      if (visible && latestCreatedAt && document.visibilityState === "visible") {
+        startTransition(() => { void markConversationReadAction(bookingId, latestCreatedAt); });
+      }
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [bookingId, latestCreatedAt, visible]);
 
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const previous = scrollState.current;
+    if (!previous) list.scrollTop = messages.length ? list.scrollHeight : 0;
+    else if (previous.latestId === latestId) list.scrollTop += list.scrollHeight - previous.height;
+    else if (previous.height - list.clientHeight - list.scrollTop < 80) list.scrollTop = list.scrollHeight;
+    scrollState.current = { height: list.scrollHeight, latestId };
+  }, [messages.length, latestId]);
 
   const error = state.fieldErrors.body ?? (state.tone === "error" ? state.message : undefined);
   return (
-    <section id="messages" className={`${cardCls} scroll-mt-28 p-5`} aria-labelledby="chat-heading" data-testid="booking-chat">
-      <h2 id="chat-heading" className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-        <MessageCircle className="size-4 text-accent" aria-hidden /> {viewer === "customer" ? `Chat with ${otherName}` : `Chat with ${otherName} (renter)`}
-      </h2>
-      {messages.length === 0 ? (
-        <p className="mt-3 text-sm text-gray-600">
-          {viewer === "customer"
-            ? "Questions about pickup, the car or your trip? Message your host here."
-            : "Message the renter about pickup, keys or the return."}
-        </p>
-      ) : (
-        <ol ref={listRef} className="mt-3 max-h-96 space-y-2 overflow-y-auto pr-1" aria-live="polite" data-testid="chat-messages">
+    <section id="messages" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white" aria-labelledby="chat-heading" data-testid="booking-chat">
+      <div className="flex shrink-0 items-center gap-3 border-b border-gray-100 px-4 py-4 sm:px-5">
+        <Avatar url={otherAvatarUrl} name={otherName} className="size-12 text-sm" />
+        <div className="min-w-0 flex-1"><h2 id="chat-heading" className="truncate text-lg font-semibold text-gray-900">{otherName}</h2>
+          {reservationLabel && <p className="mt-0.5 truncate text-xs text-gray-500">{reservationLabel}</p>}
+        </div>
+        <div className="shrink-0">{headerActions}</div>
+      </div>
+      {historyControl && <div className="shrink-0 border-b border-gray-100 px-4 py-2 text-center">{historyControl}</div>}
+        <ol ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5" aria-live="polite" data-testid="chat-messages">
+          {bookingContext && <BookingSummary booking={bookingContext.booking} />}
+          {bookingContext && <OpeningMessages openings={bookingContext.openings} viewer={viewer} open={open} onUse={(body) => { if (inputRef.current) { inputRef.current.value = body; inputRef.current.focus(); } }} />}
           {messages.map((m) => {
             const mine = m.senderRole === viewer;
             return (
@@ -75,13 +99,13 @@ export function BookingChat({
             );
           })}
         </ol>
-      )}
       {open ? (
-        <form action={action} className="mt-4 space-y-2" noValidate>
+        <form action={action} className="shrink-0 space-y-2 border-t border-gray-100 p-3 sm:p-4" noValidate>
           <input type="hidden" name="bookingId" value={bookingId} />
           <input type="hidden" name="as" value={viewer} />
           <label htmlFor="chat-body" className="sr-only">Message</label>
           <textarea
+            ref={inputRef}
             key={state.values.sentAt ?? "draft"}
             id="chat-body"
             name="body"
@@ -91,9 +115,9 @@ export function BookingChat({
             placeholder={`Message ${otherName}`}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "chat-error" : undefined}
-            className={inputCls}
+            className={`${inputCls} min-h-16 max-h-48 resize-y`}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !pending) {
                 e.preventDefault();
                 e.currentTarget.form?.requestSubmit();
               }
@@ -101,12 +125,12 @@ export function BookingChat({
           />
           {error && <p id="chat-error" className="text-sm font-medium text-red-700">{error}</p>}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-gray-500">Enter to send, Shift+Enter for a new line. Never share card numbers or passwords.</p>
+            <p className="text-xs text-gray-500">Shift+Enter for a new line</p>
             <button type="submit" disabled={pending} className={btnPrimary}>{pending ? "Sending…" : "Send"}</button>
           </div>
         </form>
       ) : (
-        <p className="mt-3 text-sm text-gray-600" data-testid="chat-closed">Messaging is closed for this reservation.</p>
+        <p className="shrink-0 border-t border-gray-100 px-4 py-4 text-sm text-gray-500" data-testid="chat-closed">Messaging is closed for this reservation.</p>
       )}
     </section>
   );
