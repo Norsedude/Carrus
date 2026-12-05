@@ -10,6 +10,7 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 - User designated this as the final build. Release includes the shared search calendar, finalized README and course package, 32 refreshed interface images, gallery coverage notes, and capture scripts.
 - All documentation image links were checked, image contact-sheet inspection completed, and `git diff --check` passed. Full release checks and deployment evidence are tracked in [FINAL_RELEASE.md](FINAL_RELEASE.md).
 - No new migrations or configuration changes. Original course artifacts remain historical deliverables. Conditional pickup, return, dispute, external-provider, and recovery-session screenshots remain documented coverage gaps; local data was not reset to manufacture those states.
+- Released through [PR #9](https://github.com/Norsedude/Carrus/pull/9) as `0172d803831a3406bcd295ee43773ff76a724a2e`, December 5 at 2:48 p.m. Pacific, after CI, 95 integration tests, and preview deployment passed. Vercel production and Supabase integration succeeded, confirmed at 2:49 p.m. Pacific. Four calendar browser tests also passed locally. The hosted site-password gate responds; signed-in hosted feature checks remain pending.
 
 ### Search calendar final build (2026-12-05)
 

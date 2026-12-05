@@ -9,7 +9,7 @@ Updates are listed newest first. A merge into `main` starts deployment; the upda
 - Added a feature overview, role-specific highlights, prototype scope, and a linked full screenshot gallery to the README. The gallery explicitly identifies workflows unavailable in the current fixture data.
 - Added repeatable local screenshot capture scripts. Captures do not reseed records or submit reservations; review/checkout capture creates a temporary price quote.
 - No new migrations or environment variables. Existing production migration requirements remain unchanged.
-- Release validation, PR/merge identifiers, and deployment status are recorded in [the final release record](docs/FINAL_RELEASE.md). Production availability is pending verification.
+- Released through [PR #9](https://github.com/Norsedude/Carrus/pull/9), merge `0172d80`. Vercel production and Supabase integration succeeded, confirmed December 5 at 2:49 p.m. Pacific. Lint, TypeScript, 181 unit tests, 95 integration tests, production build, and 4 local calendar browser scenarios passed. Signed-in hosted smoke checks remain pending. See [the final release record](docs/FINAL_RELEASE.md).
 
 ## 2026-12-05 - Final build: pickup and return calendar
 
