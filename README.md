@@ -3,6 +3,7 @@
 **Find and reserve the car that fits your trip.** Carrus takes its name from the Latin word for a wagon or cart, the root of the English word “car.” The vehicle rental marketplace prototype lets you compare specific cars side by side and see a price breakdown before checkout. After booking, Trips and Inbox keep paperwork, pickup, messages, and return details together.
 
 **San Jose State University · CMPE 131 Software Engineering I · Fall 2026**
+
 Mateo Ortega · Sanjay Darshan Ramkumar · Ngoc Khanh Pham
 
 **[Open Carrus on Vercel](https://carrus-mks.vercel.app/)**
