@@ -3,8 +3,38 @@
 Compact state for resuming work. Update it whenever something lands.
 Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not yet saved in the repo, see OPEN_QUESTIONS Q-11).
 
-## Status as of 2026-12-02
+## Status as of 2026-12-05
 
+### Inbox release to main (2026-12-05)
+
+- User-facing changes and rollout requirements are in [the patch notes](../CHANGELOG.md#2026-12-05--inbox-dashboard-and-booking-conversations).
+- Release scope: Sanjay's PR #6 plus the standalone Inbox dashboard, booking-specific tasks and updates, booking summaries, suggested first replies, profile identities, saved resizable panes, and chat fixes.
+- Validated locally: 178 unit tests, 12 browser scenarios, lint, TypeScript, and production build. The latest PR commit must also pass GitHub CI and integration checks before merge.
+- Deployment needs both booking-message migrations. No new environment variables, reseeding, or database reset are required. Use the [release checklist](DEPLOYMENT.md#release-checklist) to verify app and database deployments independently.
+
+### Standalone conversation inbox (2026-12-04)
+
+- Dashboard overview summarizes conversations, required steps and updates. Conversation pages load only that booking's tasks and notifications, with clear Do next / Waiting / Complete states, a booking summary, and editable, state-aware opening replies for both parties. Suggested replies are not sent until the user sends them.
+- Desktop column widths and the tasks/updates split support dragging and keyboard adjustment, persist locally and can be reset. The composer is vertically resizable; saved sizes are constrained to keep chat usable on smaller screens.
+
+- Compact conversation rows show the other person's profile name and uploaded avatar (initials when absent), one message preview and unread count. Conversation headers use the same identity; the full-width workspace keeps tasks and updates in separate right-hand panes, with a conversation sidebar and back navigation. Mobile uses section tabs and preserves message drafts.
+
+- Inbox now leads with a paginated conversation list, current/past trip filters, latest-message previews and unread counts. A reservation appears immediately after booking, before the first message.
+- `/inbox/[id]` owns the conversation; trip cards, trip/confirmation pages and host reservation pages link to it. Existing and new message notifications open that page.
+- Past reservation history remains readable after sending closes. Older messages can be expanded beyond the old 500-message cutoff and the API's 1,000-row response cap.
+- Both booking parties and signed guest browsers retain access; unrelated users cannot open or list the conversation. Opening a conversation acknowledges notifications through the latest loaded message, leaving later arrivals unread.
+- Migration `20261206000002_conversation_inbox.sql` adds the RLS-preserving conversation view and serializes sends so concurrent requests obey the flood guard. IME composition no longer submits unfinished messages.
+- Local validation: 178 unit tests, four conversation browser tests, three dashboard/resizing browser tests and five existing trip/inbox browser regressions pass, along with lint, TypeScript and production build. Browser coverage includes booking-to-inbox creation, two-way messaging, unread state, history, permissions, guests and mobile keyboard behavior.
+
+### Customer and host chat (2026-12-02, branch `feat/booking-chat`)
+
+Migration `20261206000001_booking_messages.sql`.
+
+- **Chat (D-059, D-060):** one conversation per reservation between the customer and its host (an individual owner or a fleet company). Shown on the customer's trip page and confirmation page (works for guests) and on the partner's reservation page. Own messages on the right; Enter sends, Shift+Enter adds a line; the page checks for new messages every 15 seconds while it is open.
+- **Notifications:** each message puts a notice in the other side's inbox, linked to the conversation (`#messages`).
+- **Rules:** open for requests, upcoming and active trips, and for 30 days after the return; closed for cancelled, declined, expired and failed reservations. 1–2,000 characters; at most 20 messages per person per reservation in 10 minutes.
+- **Database function** `send_booking_message` (server only) works out whether the sender is the customer or the host and refuses anyone else; customers, the host and admins can read the conversation; nobody can write rows directly.
+- **Checks:** typecheck, lint, 172 unit tests and production build pass (after rebasing on the booking-dates work); all migrations applied in order in an in-memory Postgres with 19 chat checks (and the F7/F8 checks still pass); integration tests in `tests/integration/booking-chat.test.ts` run in GitHub Actions.
 ### Booking dates, fuel type and result cards (2026-12-02, branch `feature/booking-dates-fuel-type`)
 
 Migration `20261205000001_vehicle_fuel_type.sql`.

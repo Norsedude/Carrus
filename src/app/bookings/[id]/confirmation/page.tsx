@@ -7,6 +7,7 @@ import { AtPickup, CarAndHost, GetReady, PickupDetails, ReservationCompletion } 
 import { PriceBreakdownView } from "@/components/price";
 import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { ConversationLink } from "@/components/conversation-link";
 import { TripWeather } from "@/components/trip-weather";
 import { InspectionRecord } from "@/components/inspection-record";
 import { ReturnSummary } from "@/components/return-summary";
@@ -156,6 +157,7 @@ export default async function ConfirmationPage({ params, searchParams }: { param
                   : "No payment is recorded for this reservation (fixture data)."}
               </p>
             </div>
+            <ConversationLink bookingId={booking.id} />
             <TripMessages messages={messages} timeZone={tz} />
             <div className="flex flex-col gap-2">
               <Link href="/inbox" className={btnSecondary}><Inbox className="size-4" aria-hidden /> Open inbox</Link>

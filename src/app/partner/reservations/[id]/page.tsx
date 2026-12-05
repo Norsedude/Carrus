@@ -21,6 +21,7 @@ import type { VehicleSnapshot } from "@/server/booking/service";
 import type { PriceBreakdown } from "@/server/pricing/pricing";
 import { expirePendingRequests } from "@/server/booking/requests";
 import { loadPaperwork } from "@/server/booking/pickup-prep";
+import { ConversationLink } from "@/components/conversation-link";
 import { DOCUMENT_KINDS, DOCUMENT_LABELS } from "@/lib/pickup-tasks";
 
 const RESULTS: Record<string, { tone: "success" | "warning" | "error"; text: string }> = {
@@ -165,6 +166,7 @@ export default async function PartnerReservationPage({ params, searchParams }: {
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={vehicle.timeZone} />
           ))}
+          <ConversationLink bookingId={b.id} />
           {b.state !== "pending_partner" && (
             <CancelReservation as="partner" bookingId={b.id} back={`/partner/reservations/${b.id}`} preview={previewCancellation(b, "partner", getNow())} timeZone={vehicle.timeZone} open={cancelPanelOpen(cancel)} />
           )}

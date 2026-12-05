@@ -11,6 +11,7 @@ import { PriceBreakdownView } from "@/components/price";
 import { TripPlanner } from "@/components/trip-planner";
 import { Suspense } from "react";
 import { TripMessages } from "@/components/trip-messages";
+import { ConversationLink } from "@/components/conversation-link";
 import { TripWeather } from "@/components/trip-weather";
 import { TripSummary } from "@/components/trip-summary";
 import { Notice, PageShell, StateBadge, btnPrimary, cardCls } from "@/components/ui";
@@ -167,6 +168,7 @@ export default async function TripPage({
           {inspections.map((inspection) => (
             <InspectionRecord key={inspection.stage} inspection={inspection} timeZone={v.timeZone} />
           ))}
+          <ConversationLink bookingId={b.id} />
           <CancelReservation bookingId={b.id} back={`/trips/${b.id}`} preview={preview} timeZone={v.timeZone} open={cancelPanelOpen(cancel)} />
         </div>
         <aside className="h-fit space-y-4 lg:sticky lg:top-24">

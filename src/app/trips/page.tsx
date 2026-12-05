@@ -26,6 +26,7 @@ const DONE = ["cancelled", "declined", "expired", "completed", "payment_failed"]
 type Trip = {
   id: string;
   href: string;
+  conversationHref: string | null;
   reference: string;
   state: string;
   name: string;
@@ -100,7 +101,7 @@ export default async function TripsPage() {
       const v = b.vehicle_snapshot as unknown as VehicleSnapshot;
       const tasks = prepTasks({ state: b.state, agreementSigned: paperwork.signed.has(b.id), documents: paperwork.docs.get(b.id) ?? [], pickupChecked: paperwork.checked.has(b.id) });
       return {
-        id: b.id, href: tripHref(b.id), reference: b.reference, state: b.state,
+        id: b.id, href: tripHref(b.id), conversationHref: `/inbox/${b.id}`, reference: b.reference, state: b.state,
         name: `${v.year} ${v.make} ${v.model}`, make: v.make, model: v.model, vehicleType: v.vehicleType, color: v.color, photoUrl: v.photoUrl ?? null,
         pickupAt: b.pickup_at, returnAt: b.return_at, timeZone: v.timeZone, locationLabel: v.locationLabel, coords: coords.get(b.vehicle_id) ?? null,
         totalCents: b.total_cents, todo: openTaskCount(tasks),
@@ -114,7 +115,7 @@ export default async function TripsPage() {
       const cancelled = o.state === "cancelled";
       const upcoming = !cancelled && new Date(o.return_at).getTime() >= nowMs;
       return {
-        id: o.id, href: orderHref(o.id), reference: orderReference(o), state: cancelled ? "cancelled" : upcoming ? (new Date(o.pickup_at).getTime() <= nowMs ? "active" : "confirmed") : "completed",
+        id: o.id, href: orderHref(o.id), conversationHref: null, reference: orderReference(o), state: cancelled ? "cancelled" : upcoming ? (new Date(o.pickup_at).getTime() <= nowMs ? "active" : "confirmed") : "completed",
         name: `${l.year} ${l.make} ${l.model}`, make: l.make, model: l.model, vehicleType: l.vehicleType, color: l.color, photoUrl: l.photoUrl,
         pickupAt: o.pickup_at, returnAt: o.return_at, timeZone: l.timeZone, locationLabel: l.locationLabel, coords: l.coordinates,
         totalCents: o.total_cents, todo: cancelled ? 0 : openTaskCount(orderTasks(o, orderDocs.get(o.id) ?? [], now)), upcoming,
@@ -155,6 +156,7 @@ export default async function TripsPage() {
           </p>
         </div>
       </Link>
+      {t.conversationHref && <div className="border-t hairline p-3"><Link href={t.conversationHref} className={`${btnSecondary} w-full justify-center text-sm`}>Open conversation</Link></div>}
       {!dim && (
         <div className="flex flex-col gap-2 border-t hairline p-3">
           <div className="flex gap-2">
@@ -178,6 +180,7 @@ export default async function TripsPage() {
 
   return (
     <PageShell title="My trips" intro={upcoming.length ? `${upcoming.length} upcoming · open a trip for the pickup map, directions and everything to bring.` : undefined}>
+      <Link href="/inbox#conversations" className={`${btnSecondary} mb-6`}>All conversations</Link>
       {trips.length === 0 ? (
         <div className={`${cardCls} flex flex-col items-center p-10 text-center`} data-testid="trips-empty">
           <KeyArt className="h-28 w-44 text-gray-900" />
