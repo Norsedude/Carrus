@@ -19,11 +19,49 @@ The hosted preview requires the shared site password before Carrus account sign-
 | [![Inbox overview with conversation list, required actions, and updates](docs/screenshots/inbox-desktop.png)](docs/screenshots/inbox-desktop.png) | [![Booking conversation with suggested replies, booking details, and tasks](docs/screenshots/conversation-desktop.png)](docs/screenshots/conversation-desktop.png) |
 | Review open tasks and recent conversations. | See the booking details, suggested replies, and next action. |
 
-Dark-mode screenshots from the final build running locally with fixture data. The hosted preview requires a site password.
+Dark-mode screenshots from the current source running locally with fixture data. The hosted preview requires a site password.
+
+<img src="docs/screenshots/trip-calendar.png" width="380" alt="Return calendar showing both times, with the pickup, trip days, and return highlighted">
+
+## What Carrus does
+
+Carrus brings vehicle discovery and the rental lifecycle into one workspace. Renters choose a specific car, compare the complete trip price, and follow the reservation from checkout through pickup and return. Hosts manage the cars and reservations behind those trips, while administrators oversee marketplace applications, support, and disputes.
+
+### Feature highlights
+
+| For renters | For hosts and administrators |
+| --- | --- |
+| **Search for the trip you actually want:** city or airport lookup, a shared pickup/return calendar, distance and vehicle filters, sorting, and saved searches. | **Manage a fleet:** create and edit listings, add photos and vehicle documents, set pricing and availability, and choose instant or request-to-book reservations. |
+| **Compare before committing:** up to three search vehicles side by side, with specifications, availability, and itemized totals; add comparison links from other sites. | **Run reservations:** review booking requests, prepare the vehicle, track required paperwork, and manage pickup and return steps. |
+| **Book with clear costs:** server-generated quotes, guest or account checkout, confirmation states, cancellation terms, and simulated payments. | **Document returns:** inspect condition, fuel, and cleanliness, record evidence, and assess eligible return charges. |
+| **Keep the trip organized:** reservation details, agreement and driver-document tasks, pickup condition photos, directions, maps, itinerary planning, weather, and fuel estimates. | **Oversee the marketplace:** review partners and listings, inspect accounts and reservations, handle support and disputes, and review reports and audit activity. |
+| **Stay in touch:** a booking-linked Inbox with conversations, editable suggested replies, required actions, updates, unread indicators, and past threads. | **Coordinate with renters:** booking conversations and reservation tasks keep communication attached to the relevant rental. |
+
+Account settings include profile and avatar management, saved searches, light/dark/system appearance, accent colors, density, and motion preferences. FAQ and support tools are available in the app.
+
+## Explore the interface
+
+These screenshots show the current local application with demonstration records. Click an image to inspect it at full size. The [complete screenshot gallery](docs/screenshots/README.md) includes account, authentication, listing, reservation, and administrative pages.
+
+| Search and filter | Compare vehicles |
+| --- | --- |
+| [![Current search results with weather, filters, and complete prices](docs/screenshots/search-desktop.png)](docs/screenshots/search-desktop.png) | [![Vehicle comparison with specifications and pricing](docs/screenshots/compare-desktop.png)](docs/screenshots/compare-desktop.png) |
+
+| Vehicle details | Trips and preparation |
+| --- | --- |
+| [![Vehicle detail page](docs/screenshots/vehicle-desktop.png)](docs/screenshots/vehicle-desktop.png) | [![Reservation details and preparation workspace](docs/screenshots/trip-details-desktop.png)](docs/screenshots/trip-details-desktop.png) |
+
+| Host workspace | Administrator workspace |
+| --- | --- |
+| [![Partner fleet and reservation dashboard](docs/screenshots/partner-desktop.png)](docs/screenshots/partner-desktop.png) | [![Administrator overview](docs/screenshots/admin-desktop.png)](docs/screenshots/admin-desktop.png) |
+
+### Prototype scope
+
+Carrus is a CMPE 131 course prototype. Payment approvals, external checkout, and generated Fleet prices are simulations. Optional external feeds and public map, weather, route, and photo services depend on configuration and availability. Local screenshots show fixture records and may include empty queues or illustrated vehicle placeholders. The original course design presentation is retained as a historical deliverable; the gallery documents the implemented interface.
 
 ## Use Carrus
 
-1. **Find a car.** Enter a city or airport, pickup and return dates, and search. Narrow by distance, price, make, model, vehicle type, fuel, or seats. Select up to three vehicles to compare and open a listing to see the car, availability, and terms.
+1. **Find a car.** Enter a city or airport. Open **Pickup**, choose a day and time, then select **Choose return** in the same window. The calendar shows the pickup time and highlights the trip as you choose a return date. Choose a return time and click **Apply**, then search. You can edit dates and keep your filters on the results page. Narrow by distance, price, make, model, vehicle type, fuel, or seats. Select up to three vehicles to compare.
 2. **Reserve it.** Choose dates, review the complete quote, and check out as a guest or signed-in renter. Instant bookings and requests to book have different confirmation states. Use the local test cards below for demos.
 3. **Prepare for pickup.** Open **Trips** for the reservation details, directions, itinerary planner, and cancellation terms. Follow the checklist for the rental agreement, driver documents, and condition photos when those steps are available. Guests can return to bookings from the same browser.
 4. **Message your host.** Open **Inbox** or follow the booking's conversation link. Each Carrus partner reservation gets a thread, including before the first message. The dashboard shows open tasks and updates. A booking thread shows its own tasks, and any suggested first reply can be edited before sending. Current and past conversations remain accessible.

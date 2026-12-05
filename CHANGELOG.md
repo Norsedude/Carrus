@@ -2,6 +2,23 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 - Final Carrus build and interface showcase
+
+- Finalizes the shared pickup/return search calendar together with the course project documentation and interface showcase.
+- Refreshed all seven earlier standalone screenshot assets and expanded the gallery to 32 images covering renter, host, authentication, checkout, and administrative views.
+- Added a feature overview, role-specific highlights, prototype scope, and a linked full screenshot gallery to the README. The gallery explicitly identifies workflows unavailable in the current fixture data.
+- Added repeatable local screenshot capture scripts. Captures do not reseed records or submit reservations; review/checkout capture creates a temporary price quote.
+- No new migrations or environment variables. Existing production migration requirements remain unchanged.
+- Release validation, PR/merge identifiers, and deployment status are recorded in [the final release record](docs/FINAL_RELEASE.md). Production availability is pending verification.
+
+## 2026-12-05 - Final build: pickup and return calendar
+
+- Click Pickup or Return anywhere in the search bar to open the calendar. Starting from Pickup lets you choose both dates and times in one window.
+- The Return step shows your pickup date and time. The highlighted trip moves with your proposed return date, including across months.
+- Pick a time in 15-minute increments or enter exact minutes. Apply saves both choices, and Escape discards the draft.
+- Changing dates on search results keeps your filters. The app blocks a return at or before pickup and still checks dates on the server. Search works with native inputs when JavaScript is disabled.
+- No migrations or configuration changes are required. See the [final test report](docs/FINAL_TEST_REPORT.md) and [demo walkthrough](docs/course/DEMO.md).
+
 ## 2026-12-05 - Final course project package
 
 - Added a final project README with a dark-mode gallery, renter and partner workflows, local setup instructions, and a system overview.
