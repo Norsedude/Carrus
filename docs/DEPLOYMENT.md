@@ -58,4 +58,6 @@ Use [CHANGELOG.md](../CHANGELOG.md) for user-facing patch notes and [PROGRESS.md
 
 For the **2026-12-05 Inbox patch**, verify both `20261206000001_booking_messages.sql` and `20261206000002_conversation_inbox.sql`. Test the Inbox dashboard, a newly booked empty conversation, a renter/host exchange, booking-specific tasks and updates, past history, and saved pane resizing. Opening replies are editable suggestions; they must not appear as messages already sent by either person.
 
+The preceding `20261205000001_vehicle_fuel_type.sql` was made safe to rerun after the production integration reported that `vehicles.fuel_type` already existed. It keeps existing selections, infers fuel types only when adding the column for the first time, and ensures the default, non-null rule, check constraint and index exist. An incompatible existing type or invalid data still fails explicitly instead of being silently rewritten.
+
 If deployment fails, preserve the failed logs and the migration status. Vercel can return to the previous app deployment; that does not undo database migrations. The Inbox migrations add data structures and update message handling, so do not drop message tables or delete conversations as an app rollback step.

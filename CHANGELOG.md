@@ -23,6 +23,7 @@ Includes [Sanjay's customer/host chat PR #6](https://github.com/Norsedude/Carrus
 - Past conversations stay accessible. Older messages can be loaded beyond the previous 500-message cutoff.
 - Marking a booking's updates as read leaves other bookings' updates unread.
 - Concurrent sends now respect the message rate limit. Enter no longer sends unfinished IME composition text.
+- A fuel-type migration can now resume safely when the hosted database already has the column. Existing host fuel selections are preserved, so this earlier deployment issue no longer blocks later migrations.
 
 ### Availability
 
