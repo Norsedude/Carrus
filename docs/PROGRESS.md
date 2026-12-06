@@ -5,6 +5,15 @@ Source brief: `CARRUS_HANDOFF.md` (supplied by Mateo in chat on 2026-11-14; not 
 
 ## Status as of 2026-12-05
 
+### Final version: support-ticket deletion and presentation sweep (2026-12-05)
+
+- Admins can permanently delete a support request from Admin → Support (D-061). The disclosure form needs a ticked confirmation box and accepts an optional reason. `admin_delete_support_request` (migration `20261207000001`) is `security definer`, checks `private.require_admin()`, deletes the row, and writes `support.deleted` with only `Ticket #N[: reason]`; the message, name and email are not copied. Execute is revoked from `public`/`anon`; customers and partners are refused inside the function. The audit page intro now lists deletions.
+- New `tests/integration/support.test.ts` (4 cases): admin delete and audit content, deleting without a reason and a missing ticket, refusal for customer/partner/visitor plus no direct table delete, and status changes alongside deletion.
+- Content sweep: profanity/slang, placeholder, TODO and debug-output searches over all tracked files; manual review of demo/seed copy, README, and all 26 gallery images; text extraction of the live home, Join the Fleet, demo, sign-in and sign-up pages through the site gate. No offensive or unprofessional wording was found in code or site copy. The one launch TODO (fictional support phone) became an explanatory comment.
+- Owner direction: keep users' hosted listings and bookings unchanged; gallery images showing them were not edited or removed. Inappropriate or test support tickets on the hosted site can now be removed with the new admin tool.
+- Working copy: restored ten tracked files that iCloud had replaced with `name 2.ext` duplicates (identical apart from CRLF line endings), removed 55 empty build-output folders from the repository root and three ignored `.next-old-*` backups.
+- Local validation: lint, TypeScript, 181 unit tests; the migration applied to the local stack. Integration tests run in CI so the local database is not reset.
+
 ### Deployed-site gallery refresh (2026-12-05)
 
 - Replaced the local screenshot gallery with 26 actual browser captures from `https://carrus-mks.vercel.app/`, using the owner-provided signed-in admin session. README screenshots now show hosted vehicle photographs, booking data, and populated administrative queues.

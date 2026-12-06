@@ -2,6 +2,25 @@
 
 Updates are listed newest first. A merge into `main` starts deployment; the update is live only after the app deployment and database migrations both succeed. See [deployment checks](docs/DEPLOYMENT.md#release-checklist).
 
+## 2026-12-05 - Final Carrus version: remove support tickets and presentation cleanup
+
+### New for administrators
+
+- **Delete support tickets.** In **Admin → Support**, open **Delete ticket…** on any ticket, optionally give a reason, tick the confirmation box, and select **Delete permanently**. Use it for spam, abusive text, or test messages.
+- Deletion removes the ticket and the sender's name, email and message for good. There is no undo. The audit log records only that the ticket number was deleted, by which administrator, and the optional reason. It never copies the message.
+- Only administrators can delete tickets. Customers, partners and visitors cannot, even for their own tickets.
+
+### Cleanup
+
+- Reviewed the source code, documentation, screenshots and the live public pages for inappropriate or unprofessional content. The source and public site copy needed no wording changes. A leftover pre-launch TODO about the intentionally fictional support phone number was replaced with an accurate note.
+- Removed leftover empty build folders and stale build backups from the local working copy. Users' listings and bookings on the hosted site are unchanged.
+- The README now shows the hosted-preview site password on the same line as the Vercel link.
+
+### Release requirements
+
+- **Migration:** `20261207000001_support_request_delete.sql` adds the `admin_delete_support_request` database function. It changes no existing tables or data. No environment variable changes.
+- After deployment, sign in as an administrator and delete one inappropriate or test ticket from **Admin → Support**. Confirm that the ticket disappears and that the **Audit log**, filtered to **Support**, shows `support.deleted` with the ticket number.
+
 ## 2026-12-05 - Live website screenshot showcase
 
 - Replaced the local gallery with 26 actual captures from the deployed Carrus website, including photographed search results, comparison, vehicle details, review, checkout, trips, Inbox, and populated admin pages.

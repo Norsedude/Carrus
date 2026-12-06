@@ -606,7 +606,10 @@ isOneToOne: false
             };
           }
           Functions: {
-            "admin_set_account_status":
+            "admin_delete_support_request":
+{ Args: { "_reason"?: string,"_request": string }; Returns: number
+                           },
+"admin_set_account_status":
 { Args: { "_reason"?: string,"_status": string,"_user": string }; Returns: undefined
                            },
 "admin_set_admin_role":
