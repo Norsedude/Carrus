@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { setSupportStatusAction } from "@/app/actions/admin";
+import { deleteSupportRequestAction, setSupportStatusAction } from "@/app/actions/admin";
 import { ActionForm, AdminResult, FilterChips } from "@/components/admin-ui";
-import { Badge, PageShell, cardCls, linkCls } from "@/components/ui";
+import { Badge, PageShell, btnDanger, cardCls, inputCls, linkCls } from "@/components/ui";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { SUPPORT_TOPICS } from "@/lib/support";
@@ -36,7 +36,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
   const back = `/admin/support?status=${current}`;
 
   return (
-    <PageShell wide title="Support requests" intro="Messages sent through the Need help? chat. Reply to the person by email, then mark the ticket answered so the team knows it is handled.">
+    <PageShell wide title="Support requests" intro="Messages sent through the Need help? chat. Reply to the person by email, then mark the ticket answered so the team knows it is handled. Spam, abuse or test messages can be deleted permanently.">
       <div className="space-y-6">
         <AdminResult result={result} detail={detail} />
         <FilterChips base="/admin/support" param="status" current={current} options={STATUSES.map((s) => ({ ...s, count: tally(s.value) }))} />
@@ -62,6 +62,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
                     <ActionForm key={n.status} action={setSupportStatusAction} hidden={{ requestId: r.id, status: n.status }} back={back} label={n.label} tone={n.tone} />
                   ))}
                 </div>
+                <DeleteTicket id={r.id} ticket={r.ticket_number} back={back} />
               </li>
             ))}
           </ul>
@@ -70,5 +71,33 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
         )}
       </div>
     </PageShell>
+  );
+}
+
+/**
+ * Permanent deletion, behind a disclosure and a required confirmation box so
+ * it cannot happen with one stray click. Works without JavaScript.
+ */
+function DeleteTicket({ id, ticket, back }: { id: string; ticket: number; back: string }) {
+  return (
+    <details className="group mt-4 border-t hairline pt-3" data-testid="support-delete">
+      <summary className="cursor-pointer list-none text-xs font-medium text-red-700 hover:underline [&::-webkit-details-marker]:hidden">
+        Delete ticket…
+      </summary>
+      <form action={deleteSupportRequestAction} className="mt-3 space-y-3 rounded-lg border border-red-300 p-3">
+        <input type="hidden" name="requestId" value={id} />
+        <input type="hidden" name="back" value={back} />
+        <p className="text-xs text-gray-700">Deleting removes ticket #{ticket}, including the sender&rsquo;s name, email and message. It cannot be undone. The audit log keeps only the ticket number and your reason.</p>
+        <div>
+          <label htmlFor={`del-reason-${id}`} className="mb-1 block text-xs font-medium text-gray-700">Reason (optional)</label>
+          <input id={`del-reason-${id}`} name="reason" maxLength={300} placeholder="For example: spam or test message" className={`${inputCls} py-2`} />
+        </div>
+        <label className="flex items-start gap-2 text-xs text-gray-800">
+          <input type="checkbox" name="confirm" value="delete" required className="mt-0.5" />
+          I understand ticket #{ticket} will be permanently deleted.
+        </label>
+        <button type="submit" className={`${btnDanger} px-4 py-2 text-sm`}>Delete permanently</button>
+      </form>
+    </details>
   );
 }

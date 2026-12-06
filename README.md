@@ -6,8 +6,7 @@
 
 Mateo Ortega · Sanjay Darshan Ramkumar · Ngoc Khanh Pham
 
-**[Open Carrus on Vercel](https://carrus-mks.vercel.app/)**
-Password: MKSCarrus131
+**[Open Carrus on Vercel](https://carrus-mks.vercel.app/)** · Site password: `MKSCarrus131`
 
 [Run locally](#run-locally) · [Course deliverables](docs/course/README.md) · [Submission PDF](docs/course/carrus-repository-guide.pdf) · [Patch notes](CHANGELOG.md)
 
@@ -35,7 +34,7 @@ Carrus brings vehicle discovery and the rental lifecycle into one workspace. Ren
 | **Search for the trip you actually want:** city or airport lookup, a shared pickup/return calendar, distance and vehicle filters, sorting, and saved searches. | **Manage a fleet:** create and edit listings, add photos and vehicle documents, set pricing and availability, and choose instant or request-to-book reservations. |
 | **Compare before committing:** up to three search vehicles side by side, with specifications, availability, and itemized totals; add comparison links from other sites. | **Run reservations:** review booking requests, prepare the vehicle, track required paperwork, and manage pickup and return steps. |
 | **Book with clear costs:** server-generated quotes, guest or account checkout, confirmation states, cancellation terms, and simulated payments. | **Document returns:** inspect condition, fuel, and cleanliness, record evidence, and assess eligible return charges. |
-| **Keep the trip organized:** reservation details, agreement and driver-document tasks, pickup condition photos, directions, maps, itinerary planning, weather, and fuel estimates. | **Oversee the marketplace:** review partners and listings, inspect accounts and reservations, handle support and disputes, and review reports and audit activity. |
+| **Keep the trip organized:** reservation details, agreement and driver-document tasks, pickup condition photos, directions, maps, itinerary planning, weather, and fuel estimates. | **Oversee the marketplace:** review partners and listings, inspect accounts and reservations, answer or permanently remove support tickets, resolve disputes, and review reports and audit activity. |
 | **Stay in touch:** a booking-linked Inbox with conversations, editable suggested replies, required actions, updates, unread indicators, and past threads. | **Coordinate with renters:** booking conversations and reservation tasks keep communication attached to the relevant rental. |
 
 Account settings include profile and avatar management, saved searches, light/dark/system appearance, accent colors, density, and motion preferences. FAQ and support tools are available in the app.

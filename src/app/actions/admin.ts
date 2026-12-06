@@ -75,6 +75,20 @@ export async function setSupportStatusAction(form: FormData) {
   done(form, error ? "error" : "support", error?.message);
 }
 
+/**
+ * Permanently deletes a support request (spam, abuse, test messages). The
+ * form must carry the confirmation checkbox; the database re-checks the admin
+ * role and keeps only "ticket #N deleted" in the audit log, never the message.
+ */
+export async function deleteSupportRequestAction(form: FormData) {
+  const id = text(form, "requestId");
+  if (!UUID.test(id)) done(form, "error", "Support request not found");
+  if (text(form, "confirm") !== "delete") done(form, "error", "Confirm that the ticket should be permanently deleted");
+  const db = await createClient();
+  const { data, error } = await db.rpc("admin_delete_support_request", { _request: id, _reason: text(form, "reason") });
+  done(form, error ? "error" : "support_deleted", error ? error.message : `Ticket #${data} was permanently deleted.`);
+}
+
 /** Admin-only tools that fill the review queues with clearly fake demo records. */
 async function requireDemoAdmin(form: FormData) {
   const user = await getSessionUser();

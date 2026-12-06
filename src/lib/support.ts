@@ -1,6 +1,6 @@
 // Customer-support contact details and topics. Safe to import from client code.
-// TODO before launch: replace the placeholder phone number and hours with the
-// real ones. (555-01xx numbers are reserved for fiction and never ring anyone.)
+// Carrus is a course prototype, so the phone number and hours are intentionally
+// fictional: 555-01xx numbers are reserved for fiction and never ring anyone.
 
 export const SUPPORT = {
   phoneDisplay: "(408) 555-0142",

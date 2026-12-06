@@ -82,6 +82,7 @@ Levels: U = `tests/unit`, I = `tests/integration`, E = `tests/e2e` (real browser
 | MC-PP04 | Paperwork readable only by renter, host, admin; not writable by users; bucket private; signed links work | Pass | I, E |
 | MC-PP05 | Guest inbox: to-dos and own messages only; mark read; host inbox shows tasks and paperwork | Pass | I, E |
 | MC-PP06 | Guest completes pickup photos without an account | Pass | E |
+| MA-SUP01 | Admin permanently deletes a support ticket after confirming; the row is gone for admin and sender; audit keeps only the ticket number and optional reason; customers, partners and visitors cannot delete | Written; runs in CI | I (`tests/integration/support.test.ts`) |
 | MB-API01 | `/api/search` matches the search page; invalid input returns `{ error }` | Pass | manual (curl) |
 
 ## Added coverage (not in the source test document)

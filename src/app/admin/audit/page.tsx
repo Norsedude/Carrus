@@ -37,7 +37,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   const href = (p: number) => `/admin/audit?${new URLSearchParams({ ...(filter ? { type: filter } : {}), page: String(p) })}`;
 
   return (
-    <PageShell wide title="Audit log" intro="Each approval, suspension, decision, cancellation and status change, newest first. Entries cannot be edited or deleted from Carrus.">
+    <PageShell wide title="Audit log" intro="Each approval, suspension, decision, cancellation, status change and deletion, newest first. Entries cannot be edited or deleted from Carrus.">
       <div className="space-y-6">
         <FilterChips base="/admin/audit" param="type" current={filter} options={TYPES} />
         <AdminTable head={["When", "Who", "Action", "On", "Details"]} empty={(rows ?? []).length === 0 && "No events recorded."}>

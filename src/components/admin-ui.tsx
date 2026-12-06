@@ -19,7 +19,7 @@ const RESULTS: Record<string, string> = {
 /** The outcome of the last admin action, read from ?result= and ?detail=. */
 export function AdminResult({ result, detail }: { result?: string; detail?: string }) {
   if (result === "error") return <Notice tone="error" title="That action was not completed">{detail}</Notice>;
-  if (result === "demo") return <Notice tone="success">{detail}</Notice>;
+  if (result === "demo" || result === "support_deleted") return <Notice tone="success">{detail || "Support request deleted."}</Notice>;
   if (result && RESULTS[result]) return <Notice tone="success">{RESULTS[result]}</Notice>;
   return null;
 }
