@@ -7,6 +7,7 @@
 Mateo Ortega · Sanjay Darshan Ramkumar · Ngoc Khanh Pham
 
 **[Open Carrus on Vercel](https://carrus-mks.vercel.app/)**
+Password: MKSCarrus131
 
 [Run locally](#run-locally) · [Course deliverables](docs/course/README.md) · [Submission PDF](docs/course/carrus-repository-guide.pdf) · [Patch notes](CHANGELOG.md)
 
