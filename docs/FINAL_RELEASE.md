@@ -1,6 +1,26 @@
 # Final Carrus release — December 5, 2026
 
-This is the final build designated by the project owner. It includes the shared pickup/return calendar at source commit `9bdfe61`, the finalized project documentation, and the current interface gallery.
+The final Carrus version adds permanent deletion of support tickets for administrators and completes a presentation review of the code, documentation, screenshots and live public pages. It builds on the shared pickup/return calendar release recorded below.
+
+## Final version: support-ticket deletion
+
+- Admin → Support → **Delete ticket…** removes a ticket and the sender's name, email and message after a confirmation box is ticked. The audit log keeps only `support.deleted`, the ticket number and an optional reason (D-061).
+- Migration `20261207000001_support_request_delete.sql` adds `admin_delete_support_request`; no table, data or environment changes.
+- Content review found no offensive or unprofessional wording in source or live site copy. A pre-launch TODO about the fictional support phone number became an explanatory comment. By the owner's decision, users' hosted listings and bookings, and the screenshots that show them, are unchanged.
+
+| Check | Result |
+| --- | --- |
+| Local lint, TypeScript, unit tests | Passed; 181 unit tests across 23 files |
+| Local migration | Applied to the local Supabase stack |
+| GitHub CI (lint, TypeScript, unit tests, production build) | Passed on [PR #11](https://github.com/Norsedude/Carrus/pull/11) |
+| Database integration tests | Passed in CI; 99 tests across 12 files, including 4 new support-deletion cases |
+| Vercel preview | Passed |
+
+Browser tests were not rerun for this release; the last full browser run is recorded in [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md). The production deployment record is added below after merge.
+
+## Calendar and documentation release
+
+The earlier final-build release included the shared pickup/return calendar at source commit `9bdfe61`, the finalized project documentation, and the current interface gallery.
 
 ## Release scope
 

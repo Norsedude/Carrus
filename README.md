@@ -161,7 +161,7 @@ npm run build
 
 Run integration and browser tests with the local Supabase stack available. For the three opt-in Fleet cases, start the dev server with `PUBLIC_DEMO_LISTINGS=true`, then run `npx playwright test tests/e2e/carrus-fleet.spec.ts` with `PUBLIC_DEMO_E2E=1`. On PowerShell set each variable with `$env:NAME="value"` in the applicable terminal.
 
-The final app at commit `f89ba7b` passed **181 unit, 95 integration, and 56 Chromium browser tests**, including Fleet. [Final test report](docs/FINAL_TEST_REPORT.md) · [Acceptance matrix](docs/TEST_MATRIX.md) · [Demo walkthrough](docs/course/DEMO.md)
+The final version with support-ticket deletion passed **181 unit and 99 integration tests** plus lint, TypeScript and the production build in CI ([PR #11](https://github.com/Norsedude/Carrus/pull/11)). The last full browser run, at commit `f89ba7b`, passed **56 Chromium browser tests**, including Fleet. [Final test report](docs/FINAL_TEST_REPORT.md) · [Acceptance matrix](docs/TEST_MATRIX.md) · [Demo walkthrough](docs/course/DEMO.md)
 
 | Location | Contents |
 | --- | --- |
